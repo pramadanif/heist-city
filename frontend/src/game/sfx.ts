@@ -13,7 +13,9 @@ function tone(f: number, d = 0.12, type: OscillatorType = 'sine', vol = 0.08, sl
 }
 
 export const sfx = {
-  unlock() { if (!ctx) { try { ctx = new AudioContext(); } catch { ctx = null; } } else void ctx.resume(); },
+  /** Creating an AudioContext costs ~250 ms, so do it while the loading screen is up; it starts suspended. */
+  init() { if (!ctx) { try { ctx = new AudioContext(); } catch { ctx = null; } } },
+  unlock() { if (!ctx) sfx.init(); if (ctx && ctx.state !== 'running') void ctx.resume(); },
   setMuted(m: boolean) { muted = m; },
   ping() { tone(880, 0.25, 'sine', 0.07, 1320); tone(1320, 0.3, 'sine', 0.05, 990, 0.12); },
   step() { tone(620, 0.05, 'square', 0.02); },

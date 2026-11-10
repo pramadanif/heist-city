@@ -1,0 +1,32 @@
+// The guided first heist: fixed secrets (see store.startSolo) and one objective at a time.
+import { routeValid } from './logic';
+import { rt } from './runtime';
+import { INFORMANTS, cellCenter } from './world';
+import type { useGame } from './store';
+
+type State = ReturnType<typeof useGame.getState>;
+export interface TutStep { title: string; text: string; keys?: string; mark?: { x: number; z: number }; done: (s: State) => boolean }
+
+const bank = cellCenter(5, 0);
+const pip = INFORMANTS.find(i => i.id === 'kid')!;
+
+export const TUTORIAL: TutStep[] = [
+  { title: 'Read the job', text: 'Your phone has the brief from the Boss. Read it, close the phone, then look at the city map.', keys: 'Enter',
+    done: s => !s.phoneOpen && !s.mapOpen && s.camMode === 'follow' && s.sealed },
+  { title: 'Walk to the bank', text: 'Click the screen to look around with the mouse. Walk to the gold marker in front of the Cipher Bank.', keys: 'W A S D',
+    mark: { x: bank.x - 12.5, z: bank.z - 2 }, done: () => Math.hypot(rt.px - (bank.x - 12.5), rt.pz - (bank.z - 2)) < 3.5 },
+  { title: 'Scan for the gold', text: 'Ping your scanner. Your position is encrypted, the distance to the gold is computed on ciphertext, and only you can read the answer.', keys: 'Q',
+    done: s => s.pings.length > 0 },
+  { title: 'Ask an informant', text: 'Hot means the gold is within two blocks. Now talk to Pip, choose the Bridge exit and pay him. He checks the encrypted roadblocks for you.', keys: 'E',
+    mark: { x: pip.x - 1.6, z: pip.z }, done: s => s.askedInformants.includes('kid') },
+  { title: 'Open the plan', text: 'The Bridge is clear. Open the map with M, then press Plan the heist.', keys: 'M',
+    done: s => s.planOpen || s.target !== null },
+  { title: 'Pick the target', text: 'Your tips point to the bank. Click the BANK cell on the board.',
+    done: s => s.target === 0 },
+  { title: 'Draw the getaway', text: 'Click A5, the Bridge exit right next to the bank. One cell is enough.',
+    done: s => routeValid(s.target, s.route) },
+  { title: 'Pull the heist', text: 'Encrypt the plan and crack it. Your target and route leave your browser encrypted.',
+    done: s => s.phase !== 'explore' },
+  { title: 'The reveal', text: 'The outcome was computed while still encrypted. Now every secret is decrypted publicly so anyone can verify the round.',
+    done: s => s.resultOpen },
+];

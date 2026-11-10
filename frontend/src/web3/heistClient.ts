@@ -30,21 +30,24 @@ export class MockHeistClient implements HeistClient {
   readonly handles = { gold: hex(32), roadblocks: [hex(32), hex(32), hex(32)] };
   #gold = 0;
   #roadblocks: number[] = [];
+  /** The tutorial passes known secrets so the walkthrough always ends in a clean getaway. */
+  constructor(private readonly fixed?: { gold: number; roadblocks: number[] }) {}
 
   #tx(fn: string, note: string) { const hash = hex(32); this.txs.push({ fn, hash, note }); return hash; }
 
   async startSolo(run: StepRunner) {
     // Stand-in for FHE.randEuint8(8) and 3 × FHE.randEuint8(64) inside startSolo().
-    this.#gold = crypto.getRandomValues(new Uint8Array(1))[0] & 7;
+    if (this.fixed) { this.#gold = this.fixed.gold; this.#roadblocks = [...this.fixed.roadblocks]; }
+    else this.#gold = crypto.getRandomValues(new Uint8Array(1))[0] & 7;
     const pool = Array.from({ length: 64 }, (_, i) => i).filter(i => VAULTS.every(v => v.r * 8 + v.c !== i));
     while (this.#roadblocks.length < 3) {
       const c = pool[crypto.getRandomValues(new Uint8Array(1))[0] % pool.length];
       if (!this.#roadblocks.includes(c)) this.#roadblocks.push(c);
     }
-    const h = this.#tx('startSolo()', 'randEuint8(8) gold vault, 3 × randEuint8(64) roadblocks');
+    const h = this.#tx('startSolo()', 'randEuint8(8) gold target, 3 × randEuint8(64) roadblocks');
     await run('Sealing the city', [
       { l: 'startSolo() confirmed on Sepolia', d: short(h) },
-      { l: 'randEuint8(8) picks the gold vault', d: 'handle ' + short(this.handles.gold) },
+      { l: 'randEuint8(8) picks the gold target', d: 'handle ' + short(this.handles.gold) },
       { l: '3 × randEuint8(64) place the roadblocks', d: 'unbiased, because 8 and 64 are powers of 2' },
       { l: 'ACL: nobody can decrypt these yet', d: 'not you, not the deployer' },
       { l: 'Signed once so only you can read your hints', d: 'EIP-712 permit, cached for this session', ms: 900 },
@@ -77,7 +80,7 @@ export class MockHeistClient implements HeistClient {
     const h1 = this.#tx('commitPlan(target, route[8])', `${route.length} real cells + ${8 - route.length} padding`);
     this.#tx('resolve()', '8 × isIn, eq, select');
     const h3 = this.#tx('finalize(cleartexts, proof)', 'FHE.checkSignatures');
-    await run('Cracking the vault', [
+    await run('Pulling the heist', [
       { l: 'Encrypting target + route in your browser', d: '9 × externalEuint8, 1 input proof' },
       { l: 'commitPlan() confirmed', d: short(h1) },
       { l: 'resolve(): computing on ciphertext', d: '8 × isIn(cell, roadblocks) · eq(target, gold) · select' },

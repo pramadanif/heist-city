@@ -12,6 +12,7 @@ import { sfx } from '../game/sfx';
 import { CarModel } from './Vehicles';
 
 const HEAT_COLOR = { HOT: '#ff5d73', WARM: '#ffa24a', COLD: '#7cc8ff' } as const;
+const HEAT_TEXT: Record<string, string> = { HOT: 'gold within 2 blocks', WARM: 'gold 3–4 blocks away', COLD: 'gold 5+ blocks away' };
 
 export function PingFx() {
   const [pings, setPings] = useState<{ id: number; x: number; z: number; color: string; label?: string; born: number }[]>([]);
@@ -44,7 +45,7 @@ function PingRing({ x, z, color, label, born }: { x: number; z: number; color: s
       {label && (
         <>
           <mesh rotation-x={-Math.PI / 2} position={[0, 0.01, 0]}><circleGeometry args={[2.2, 40]} /><meshBasicMaterial color={color} transparent opacity={0.55} toneMapped={false} depthWrite={false} /></mesh>
-          <Html position={[0, 3.2, 0]} center distanceFactor={14} zIndexRange={[4, 0]}><div className={`pingtag ${label}`}>{label}</div></Html>
+          <Html position={[0, 3.2, 0]} center distanceFactor={14} zIndexRange={[4, 0]}><div className={`pingtag ${label}`}>{label} <small>· {HEAT_TEXT[label]}</small></div></Html>
         </>
       )}
     </group>
@@ -53,6 +54,7 @@ function PingRing({ x, z, color, label, born }: { x: number; z: number; color: s
 
 export function ExitBeacons() {
   const phase = useGame(s => s.phase);
+  const cutscene = useGame(s => s.camMode === 'heist');
   return (
     <>
       {EXITS.map(e => {
@@ -62,7 +64,7 @@ export function ExitBeacons() {
           <group key={e.name} position={[c.x + off[0], 0, c.z + off[1]]}>
             <mesh rotation-x={-Math.PI / 2} position={[0, 0.05, 0]}><ringGeometry args={[2.6, 3.2, 48]} /><meshBasicMaterial color={[2.2, 1.7, 0.6]} toneMapped={false} transparent opacity={0.8} /></mesh>
             <mesh position={[0, 12, 0]}><cylinderGeometry args={[0.35, 0.35, 24, 12, 1, true]} /><meshBasicMaterial color={[2.2, 1.7, 0.6]} toneMapped={false} transparent opacity={0.35} depthWrite={false} /></mesh>
-            {phase !== 'start' && <Html position={[0, phase === 'explore' ? 6 : 44, 0]} center distanceFactor={phase === 'explore' ? 18 : 240} zIndexRange={[3, 0]}><div className="exittag">EXIT · {e.name.toUpperCase()}</div></Html>}
+            {phase !== 'start' && !cutscene && <Html position={[0, phase === 'explore' ? 6 : 44, 0]} center distanceFactor={phase === 'explore' ? 18 : 240} zIndexRange={[3, 0]}><div className="exittag">EXIT · {e.name.toUpperCase()}</div></Html>}
           </group>
         );
       })}
@@ -137,18 +139,18 @@ export function RevealFx() {
     for (let k = 0; k <= N; k++) { pts.push(k * CELL, HOLO_Y, 0, k * CELL, HOLO_Y, W, 0, HOLO_Y, k * CELL, W, HOLO_Y, k * CELL); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); return g;
   }, []);
-  const holoIn = Math.min(1, Math.max(0, (t - 1.0) / 0.8));
+  const holoIn = Math.min(1, Math.max(0, (t - REVEAL.heist - 1.0) / 0.8));
   const caughtCell = revealed.caughtAt >= 0 ? revealed.route[revealed.caughtAt] : -1;
 
   return (
     <group>
-      <lineSegments geometry={lines}><lineBasicMaterial color={[0.4, 2, 1.6]} transparent opacity={0.45 * holoIn} toneMapped={false} /></lineSegments>
+      <lineSegments geometry={lines}><lineBasicMaterial color={[1.4, 1.3, 1.1]} transparent opacity={0.22 * holoIn} toneMapped={false} /></lineSegments>
       {VAULTS.map((v, i) => {
         if (t < REVEAL.lockStart + i * REVEAL.lockGap) return null;
         const c = cellCenter(v.r, v.c), gold = i === revealed.gold;
         return (
           <group key={v.short} position={[c.x, HOLO_Y, c.z]}>
-            <mesh rotation-x={-Math.PI / 2}><planeGeometry args={[CELL - 6, CELL - 6]} /><meshBasicMaterial color={gold ? [2.4, 1.8, 0.5] : [0.5, 0.45, 0.6]} transparent opacity={gold ? 0.55 : 0.3} toneMapped={false} depthWrite={false} /></mesh>
+            <mesh rotation-x={-Math.PI / 2}><planeGeometry args={[CELL - 6, CELL - 6]} /><meshBasicMaterial color={gold ? [2.4, 1.8, 0.5] : [0.06, 0.07, 0.09]} transparent opacity={gold ? 0.55 : 0.55} toneMapped={false} depthWrite={false} /></mesh>
             <Html center distanceFactor={240} zIndexRange={[6, 0]}><div className={`holotag ${gold ? 'gold' : ''}`}>{gold ? `GOLD · ${v.short}` : `EMPTY · ${v.short}`}</div></Html>
           </group>
         );
@@ -159,7 +161,7 @@ export function RevealFx() {
         const hit = cell === caughtCell && t > end;
         return (
           <group key={cell} position={[p.x, HOLO_Y, p.z]}>
-            <mesh rotation-x={-Math.PI / 2}><planeGeometry args={[CELL - 3, CELL - 3]} /><meshBasicMaterial color={[2.4, 0.3, 0.6]} transparent opacity={hit ? 0.45 + 0.3 * Math.sin(t * 18) : 0.42} toneMapped={false} depthWrite={false} /></mesh>
+            <mesh rotation-x={-Math.PI / 2}><planeGeometry args={[CELL - 3, CELL - 3]} /><meshBasicMaterial color={[2.2, 0.22, 0.16]} transparent opacity={hit ? 0.45 + 0.3 * Math.sin(t * 18) : 0.42} toneMapped={false} depthWrite={false} /></mesh>
             <Html center distanceFactor={240} zIndexRange={[6, 0]}><div className="holotag rb">ROADBLOCK {cname(r, c)}</div></Html>
           </group>
         );
@@ -172,7 +174,7 @@ export function RevealFx() {
           </mesh>
         ))}
       </group>
-      <group ref={runner} visible={false} scale={3.2}><CarModel kind="coupe" paint="#d9b45a" /></group>
+      <group ref={runner} visible={false} scale={3.2}><CarModel kind="sedan" paint="#d9b45a" /></group>
     </group>
   );
 }

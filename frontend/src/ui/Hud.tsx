@@ -6,7 +6,25 @@ import { input } from '../game/input';
 import { sfx } from '../game/sfx';
 import { short } from '../web3/heistClient';
 import { Minimap } from './Minimap';
+import { ObjectiveBanner } from './Objective';
 import { LockIcon, RadarIcon, SirenIcon } from './icons';
+
+/** What the colours on the radar mean: scan results, then the map symbols. */
+function MapKey() {
+  return (
+    <ul className="map-key" aria-label="Map legend">
+      <li className="h">Scan areas</li>
+      <li><i style={{ background: '#ff5d73' }} />Hot <em>gold ≤ 2 blocks</em></li>
+      <li><i style={{ background: '#ffa24a' }} />Warm <em>3–4 blocks</em></li>
+      <li><i style={{ background: '#7cc8ff' }} />Cold <em>5+ blocks</em></li>
+      <li className="h">Symbols</li>
+      <li><i className="sq" />Target</li>
+      <li><i className="dot" style={{ background: '#8fb4ee' }} />Exit</li>
+      <li><i className="dot" style={{ background: '#ffe14d' }} />Informant</li>
+      <li><i className="line" />Your route</li>
+    </ul>
+  );
+}
 
 function Clock() {
   const ref = useRef<HTMLDivElement>(null);
@@ -90,12 +108,13 @@ function TouchPad() {
 export function Hud() {
   const g = useGame();
   const touch = typeof window !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-  if (g.phase === 'start') return null;
+  if (g.phase === 'start' || g.camMode === 'heist' || g.camMode === 'prologue') return null;
   const pingsLeft = 3 - g.pings.length;
   const tips = g.pings.length + g.intel.length;
   const [key, label] = g.prompt?.split('|') ?? [];
   return (
     <div className="hud">
+      <ObjectiveBanner />
       <div className="hud-tr">
         <Clock />
         <div className="money">€{g.cash.toLocaleString('en-US')}</div>
@@ -107,6 +126,7 @@ export function Hud() {
         <RadarIcon />
         <span className="pips">{[0, 1, 2].map(i => <i key={i} className={i < pingsLeft ? 'on' : ''} />)}</span>
         <kbd>Q</kbd>
+        <span className="gadget-label">Scan</span>
       </button>
       <button className="quality" onClick={() => g.setQuality(g.quality === 'low' ? 'medium' : g.quality === 'medium' ? 'high' : 'low')} title="Graphics quality">
         Graphics: {g.quality === 'low' ? 'Low' : g.quality === 'medium' ? 'Medium' : 'High'}
@@ -116,17 +136,18 @@ export function Hud() {
       </button>
 
       <div className="hud-bl">
-        <Minimap />
+        <div className="radar-row"><Minimap /><MapKey /></div>
         <div className="intel-line"><LockIcon /> Intel: {tips} encrypted tip{tips === 1 ? '' : 's'}</div>
+        <div className="hud-hints"><span><kbd>Q</kbd> scan</span><span><kbd>E</kbd> talk</span><span><kbd>F</kbd> car</span><span><kbd>M</kbd> map</span><span><kbd>P</kbd> phone</span><span><kbd>Click</kbd> look</span></div>
       </div>
 
       <aside className="intel panel">
         <div className="sealed">
-          <div><span>Gold vault</span><span className="h">{g.sealed ? <><LockIcon /> {short(g.client.handles.gold)}</> : 'sealing…'}</span></div>
+          <div><span>Gold target</span><span className="h">{g.sealed ? <><LockIcon /> {short(g.client.handles.gold)}</> : 'sealing…'}</span></div>
           <div><span>3 roadblocks</span><span className="h">{g.sealed ? <><LockIcon /> {short(g.client.handles.roadblocks[0])} +2</> : 'sealing…'}</span></div>
         </div>
         <ol>
-          {g.log.length === 0 && <li className="empty">Ping a block or talk to an informant. Only you can read the answers.</li>}
+          {g.log.length === 0 && <li className="empty">Scan a target (Q) or talk to an informant (E). Only you can read the answers.</li>}
           {g.log.map(e => (
             <li key={e.id}>
               <span className="lk"><LockIcon open={e.revealed} /></span>
@@ -136,13 +157,13 @@ export function Hud() {
         </ol>
       </aside>
 
-      {label && g.phase === 'explore' && !g.planOpen && !g.dialog && (
+      {label && g.phase === 'explore' && !g.planOpen && !g.mapOpen && !g.dialog && (
         <button className="prompt" onClick={() => doAction(`Key${key}`)}><kbd>{key}</kbd>{label}</button>
       )}
       {g.toast && <div className="toast panel">{g.toast}</div>}
 
       <button className="crack" onClick={() => doAction('KeyM')} disabled={g.phase !== 'explore'}>
-        Crack Vault <span className="crack-lock"><LockIcon /></span>
+        Start heist <span className="crack-lock"><LockIcon /></span>
       </button>
 
       {touch && g.phase === 'explore' && <TouchPad />}

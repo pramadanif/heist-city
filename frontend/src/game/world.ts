@@ -15,6 +15,11 @@ export const QUAY_X = -46;          // top edge of the near quay wall; the Seine
 export const RIVER_W = 72;
 // The Arc stands in the middle of the quarter on its own Étoile roundabout (scaled to fit 2×2 blocks).
 export const ARC = { x: 120, z: 120, heading: 0, scale: 0.65 };
+// Where the thief poses on the title screen: the Étoile pavement, south-west of the Arc
+export const TITLE_HERO = (() => {
+  const x = 120 - 20, z = 120 + 27, d = Math.hypot(20, 27);
+  return { x, z, dx: -20 / d, dz: 27 / d };
+})();
 export const PLAZA = new Set(['3-3', '3-4', '4-3', '4-4']); // blocks given over to the Étoile
 export const EIFFEL = { x: -270, z: 135, heading: 0.3 }; // across the Seine, straight down the bridge street
 export const WEST_ROW_X = -22;
@@ -35,22 +40,22 @@ export const idx = (r: number, c: number) => r * N + c;
 
 export interface Vault { short: string; name: string; r: number; c: number; neon: string; front: Side }
 export const VAULTS: Vault[] = [
-  { short: 'BANQUE', name: 'Banque du Chiffre', r: 5, c: 0, neon: '#ffd27a', front: 'W' },
-  { short: 'CASINO', name: 'Casino Lumière', r: 1, c: 5, neon: '#ffd23f', front: 'S' },
-  { short: 'BIJOUX', name: 'Bijouterie Mirage', r: 2, c: 3, neon: '#8fb4ee', front: 'S' },
-  { short: 'ANTIQUES', name: 'Antiquaire du Marais', r: 1, c: 1, neon: '#ff8a3d', front: 'S' },
-  { short: 'GALERIE', name: 'Galerie Opaque', r: 4, c: 6, neon: '#7fd4ff', front: 'S' },
-  { short: 'HÔTEL', name: 'Hôtel du Quai', r: 2, c: 0, neon: '#4fc3ff', front: 'W' },
-  { short: 'PARFUMS', name: 'Parfumerie Secrète', r: 6, c: 3, neon: '#ff5d73', front: 'S' },
-  { short: 'MUSÉE', name: 'Musée des Clés', r: 7, c: 6, neon: '#ffe14d', front: 'S' },
+  { short: 'BANK', name: 'Cipher Bank', r: 5, c: 0, neon: '#ffd27a', front: 'W' },
+  { short: 'CASINO', name: 'Grand Casino', r: 1, c: 5, neon: '#ffd23f', front: 'S' },
+  { short: 'JEWELER', name: 'Mirage Jewelers', r: 2, c: 3, neon: '#8fb4ee', front: 'S' },
+  { short: 'ANTIQUES', name: 'Old Clock Antiques', r: 1, c: 1, neon: '#ff8a3d', front: 'S' },
+  { short: 'GALLERY', name: 'Opaque Gallery', r: 4, c: 6, neon: '#7fd4ff', front: 'S' },
+  { short: 'HOTEL', name: 'Riverside Hotel', r: 2, c: 0, neon: '#4fc3ff', front: 'W' },
+  { short: 'PERFUME', name: 'Secret Perfumery', r: 6, c: 3, neon: '#ff5d73', front: 'S' },
+  { short: 'MUSEUM', name: 'Museum of Keys', r: 7, c: 6, neon: '#ffe14d', front: 'S' },
 ];
 
 export interface Exit { name: string; r: number; c: number; side: Side }
 export const EXITS: Exit[] = [
-  { name: 'Gare du Nord', r: 0, c: 0, side: 'N' },
-  { name: 'Périphérique', r: 3, c: 7, side: 'E' },
-  { name: 'Métro', r: 7, c: 2, side: 'S' },
-  { name: 'Pont', r: 4, c: 0, side: 'W' },
+  { name: 'North Station', r: 0, c: 0, side: 'N' },
+  { name: 'Ring Road', r: 3, c: 7, side: 'E' },
+  { name: 'Metro', r: 7, c: 2, side: 'S' },
+  { name: 'Bridge', r: 4, c: 0, side: 'W' },
 ];
 
 export type InformantId = 'bartender' | 'cabbie' | 'kid';
@@ -64,7 +69,7 @@ export const INFORMANTS: Informant[] = [
     line: 'My scanner picks up chatter near the exits. Name one and I will tell you if it is hot.',
     question: 'Is there a roadblock next to the exit you name?', needsExit: true,
     x: bank.x - FOOT / 2 - 0.45, z: bank.z + 5.2, heading: -Math.PI / 2 },
-  { id: 'bartender', name: 'Margot', role: 'Waitress at Café Homomorphe', initial: 'M', color: '#ffc94a',
+  { id: 'bartender', name: 'Margot', role: 'Waitress at the Homomorphic Café', initial: 'M', color: '#ffc94a',
     line: 'Five hundred euros and I tell you one thing. The cop never hears what you asked me.',
     question: 'Is the gold on the east side of town (columns E to H)?',
     x: cellCenter(2, 4).x - 4, z: cellCenter(2, 4).z + FOOT / 2 + 0.6, heading: 0 },

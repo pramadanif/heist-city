@@ -3,6 +3,7 @@ import { useGame } from './store';
 import { focus, rt } from './runtime';
 import { CELL, INFORMANTS, N } from './world';
 import { sfx } from './sfx';
+import { prologue } from './prologue';
 
 export const near = { car: false, npc: null as string | null };
 export const camShake = { v: 0 };
@@ -15,13 +16,18 @@ export function currentCell() {
 
 export function doAction(code: string) {
   const g = useGame.getState();
+  // skip the briefing (ignoring the very keypress that pressed Play)
+  if (g.camMode === 'prologue') { if ((code === 'Enter' || code === 'Space' || code === 'Escape') && prologue.t > 0.8) void g.endPrologue(); return; }
+  if (g.phoneOpen) { if (code === 'Escape' || code === 'Enter' || code === 'Backspace' || code === 'KeyP') g.closePhone(); return; }
   if (code === 'Escape') { g.closeOverlays(); return; }
+  if (g.mapOpen) { if (code === 'KeyM' || code === 'Tab' || code === 'Escape' || code === 'Enter') g.closeMap(); return; }
   if (g.phase !== 'explore' || g.planOpen || g.dialog) return;
   switch (code) {
     case 'KeyQ': { const { r, c } = currentCell(); g.ping(r, c); break; }
     case 'KeyE': if (near.npc && rt.mode === 'walk') g.set({ dialog: near.npc }); break;
     case 'KeyF': toggleCar(); break;
-    case 'KeyM': case 'Tab': g.openPlan(); break;
+    case 'KeyM': case 'Tab': g.openMap(); break;
+    case 'KeyP': g.openPhone(); break;
   }
 }
 

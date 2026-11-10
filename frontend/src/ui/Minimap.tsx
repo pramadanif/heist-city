@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { focus, rt } from '../game/runtime';
 import { useGame } from '../game/store';
+import { gps } from '../game/gps';
 import { ARC, BLOCK, CELL, EXITS, INFORMANTS, N, PARKS, PLAZA, QUAY_X, RIVER_W, VAULTS, cellCenter } from '../game/world';
 
 const RANGE = 95; // meters from center to ring
@@ -30,14 +31,14 @@ export function Minimap() {
       g.scale(k, k);
       g.translate(-f.x, -f.z);
       // sea and beach
-      g.fillStyle = '#4f8f9c'; g.fillRect(QUAY_X - RIVER_W, -2000, RIVER_W, 4400);
+      g.fillStyle = '#3d5a78'; g.fillRect(QUAY_X - RIVER_W, -2000, RIVER_W, 4400);
       g.fillStyle = '#d8ccb9'; g.fillRect(QUAY_X - RIVER_W, cellCenter(4, 0).z - 7, RIVER_W, 14);
       
       // blocks
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
         if (PLAZA.has(`${r}-${c}`)) continue;
         const p = cellCenter(r, c), park = PARKS.has(`${r}-${c}`);
-        g.fillStyle = park ? '#7cb86a' : '#f2ede6';
+        g.fillStyle = park ? '#b9b29c' : '#f2ede6';
         g.fillRect(p.x - BLOCK / 2, p.z - BLOCK / 2, BLOCK, BLOCK);
       }
       // the Étoile roundabout with the Arc on its island
@@ -60,8 +61,16 @@ export function Minimap() {
         g.fillStyle = p.result === 'HOT' ? '#ff5d73' : p.result === 'WARM' ? '#ffa24a' : '#7cc8ff';
         g.globalAlpha = 0.55; g.fillRect(c.x - CELL / 2, c.z - CELL / 2, CELL, CELL); g.globalAlpha = 1;
       });
+      // satnav line to the current objective
+      if (gps.path.length > 1) {
+        g.strokeStyle = '#e3c06a'; g.lineWidth = 5; g.lineJoin = 'round'; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(f.x, f.z); gps.path.slice(1).forEach(p => g.lineTo(p.x, p.z)); g.stroke();
+        const t = gps.path[gps.path.length - 1];
+        g.fillStyle = '#e3c06a'; g.strokeStyle = '#120d02'; g.lineWidth = 1.5;
+        g.save(); g.translate(t.x, t.z); g.rotate(Math.PI / 4); g.fillRect(-5, -5, 10, 10); g.strokeRect(-5, -5, 10, 10); g.restore();
+      }
       INFORMANTS.forEach(i => {
-        g.fillStyle = st.askedInformants.includes(i.id) ? '#9a8f9e' : '#ffe14d';
+        g.fillStyle = st.askedInformants.includes(i.id) ? '#8d8f94' : '#ffe14d';
         g.beginPath(); g.arc(i.x, i.z, 3.6, 0, Math.PI * 2); g.fill();
         g.strokeStyle = '#13213a'; g.lineWidth = 1.2; g.stroke();
       });

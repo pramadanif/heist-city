@@ -78,6 +78,8 @@ function VaultFront({ vi }: { vi: number }) {
     return new THREE.ExtrudeGeometry(outer, { depth: 0.25, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 2, curveSegments: 24 });
   }, []);
   const lockRef = useRef<THREE.Group>(null);
+  const doorRef = useRef<THREE.Mesh>(null);
+  const stripRef = useRef<THREE.Mesh>(null);
   const beamRef = useRef<THREE.Mesh>(null);
   const shardRef = useRef<THREE.InstancedMesh>(null);
   const state = useRef({ shattered: false, at: 0 });
@@ -91,6 +93,11 @@ function VaultFront({ vi }: { vi: number }) {
     cipher.uniforms.t.value = clock.elapsedTime;
     const lock = lockRef.current; if (!lock) return;
     const T = rt.revealT, st = state.current;
+    // during the cutscene the chosen vault's door is replaced by the one that swings open
+    const opening = T >= 0 && useGame.getState().revealed?.target === vi;
+    if (doorRef.current) doorRef.current.visible = !opening;
+    if (stripRef.current) stripRef.current.visible = !opening;
+    if (opening && !st.shattered) cipher.uniforms.a.value = Math.max(0, cipher.uniforms.a.value - dt * 1.4);
     const tShatter = REVEAL.lockStart + vi * REVEAL.lockGap;
     if (T < 0) {
       if (st.shattered) { st.shattered = false; cipher.uniforms.a.value = 0.9; if (beamRef.current) beamRef.current.visible = false; }
@@ -128,14 +135,14 @@ function VaultFront({ vi }: { vi: number }) {
       <mesh geometry={frameGeo} position={[doorPos.x - f.n.x * 0.2, SLAB, doorPos.z - f.n.z * 0.2]} rotation-y={f.rot} castShadow>
         <meshStandardMaterial color="#fff6ec" roughness={0.6} />
       </mesh>
-      <mesh geometry={doorGeo} position={[doorPos.x, SLAB + 0.02, doorPos.z]} rotation-y={f.rot}>
-        <meshStandardMaterial color="#d7c6e8" metalness={0.6} roughness={0.08} envMapIntensity={2} />
+      <mesh ref={doorRef} geometry={doorGeo} position={[doorPos.x, SLAB + 0.02, doorPos.z]} rotation-y={f.rot}>
+        <meshStandardMaterial color="#c4c7cc" metalness={0.6} roughness={0.12} envMapIntensity={2} />
       </mesh>
-      <mesh position={[doorPos.x + f.n.x * 0.09, SLAB + 1.4, doorPos.z + f.n.z * 0.09]} rotation-y={f.rot}><boxGeometry args={[0.06, 2.8, 0.03]} /><meshStandardMaterial color="#d9c7a4" metalness={0.8} roughness={0.3} /></mesh>
+      <mesh ref={stripRef} position={[doorPos.x + f.n.x * 0.09, SLAB + 1.4, doorPos.z + f.n.z * 0.09]} rotation-y={f.rot}><boxGeometry args={[0.06, 2.8, 0.03]} /><meshStandardMaterial color="#d9c7a4" metalness={0.8} roughness={0.3} /></mesh>
       <mesh position={[doorPos.x + f.n.x * 0.12, SLAB + 1.55, doorPos.z + f.n.z * 0.12]} rotation-y={f.rot} material={cipher}><planeGeometry args={[2.3, 3.1]} /></mesh>
-      {/* neon sign in a teal box */}
+      {/* neon sign in a dark box */}
       <group position={signPos} rotation-y={f.rot}>
-        <RoundedBox args={[6.6, 1.15, 0.26]} radius={0.08} smoothness={3} castShadow><meshStandardMaterial color="#1f3b2d" roughness={0.4} metalness={0.2} /></RoundedBox>
+        <RoundedBox args={[6.6, 1.15, 0.26]} radius={0.08} smoothness={3} castShadow><meshStandardMaterial color="#23262c" roughness={0.4} metalness={0.2} /></RoundedBox>
         <mesh position={[0, 0, 0.165]}><planeGeometry args={[6.3, 0.9]} /><meshStandardMaterial color="#18120f" roughness={0.5} /></mesh>
         <mesh position={[0, 0, 0.18]}><planeGeometry args={[3.6, 1.05]} /><meshBasicMaterial map={sign} transparent toneMapped={false} color={[2.2, 2.2, 2.2]} /></mesh>
       </group>

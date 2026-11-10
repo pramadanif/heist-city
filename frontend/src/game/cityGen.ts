@@ -18,7 +18,7 @@ export const SLAB = 0.28;
 // limestone tints, from fresh cream to sun-warmed honey
 const STONES = ['#efe2cc', '#e9dac0', '#f3e8d6', '#e4d2b4', '#ede0c8', '#f0e3cf'];
 // classic Parisian shopfront paints
-const SHOPS = ['#1f3b2d', '#6b1f2a', '#1d2a44', '#2b2b2b', '#7a5a1e', '#3b2a4a'];
+const SHOPS = ['#2a2d33', '#6b1f2a', '#1d2a44', '#2b2b2b', '#7a5a1e', '#4a2a22'];
 
 function mulberry32(seed: number) {
   return () => {

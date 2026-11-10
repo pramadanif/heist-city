@@ -7,8 +7,11 @@ import { rt } from '../game/runtime';
 import { useGame } from '../game/store';
 import { collide, playerCarBox, SOLIDS } from '../game/physics';
 import { camShake, doAction, near } from '../game/actions';
-import { ARC, INFORMANTS, VAULTS, W, cellCenter } from '../game/world';
+import { INFORMANTS, TITLE_HERO, VAULTS, W, cellCenter } from '../game/world';
 import { sfx } from '../game/sfx';
+import { ambience } from '../game/ambience';
+import { heistCam } from '../game/reveal';
+import { vaultDoor } from '../game/objective';
 import { Person, type Motion } from './Person';
 import { CarModel, type CarMotion } from './Vehicles';
 import { trafficBoxes } from './Npcs';
@@ -24,7 +27,20 @@ export function Player() {
   const charRef = useRef<THREE.Group>(null);
   const carRef = useRef<THREE.Group>(null);
   const carBody = useRef<THREE.Group>(null);
-  const susp = useRef({ roll: 0, pitch: 0, lastV: 0, bob: 0 });
+  const headlight = useRef<THREE.SpotLight>(null);
+  const beamTarget = useRef(new THREE.Object3D());
+  const susp = useRef({ roll: 0, pitch: 0, lastV: 0, bob: 0, accel: 0 });
+  const signal = useRef({ side: 1 as -1 | 1, hold: 0 });
+  // scanning: phone out while the encrypted ping runs, then a look around while the answer sinks in
+  const scan = useRef<{ action?: Motion['action']; until: number }>({ until: 0 });
+  useEffect(() => {
+    const start = () => { scan.current = { action: 'Phone', until: Infinity }; };
+    // keep the phone up a moment after the answer arrives, then look around
+    const result = () => { const t = performance.now(); scan.current = { action: 'Phone', until: t + 900 }; setTimeout(() => { if (scan.current.until === t + 900) scan.current = { action: 'LookAround', until: performance.now() + 2800 }; }, 900); };
+    const reset = () => { scan.current = { until: 0 }; };
+    addEventListener('heist:ping-start', start); addEventListener('heist:ping-result', result); addEventListener('heist:reset', reset);
+    return () => { removeEventListener('heist:ping-start', start); removeEventListener('heist:ping-result', result); removeEventListener('heist:reset', reset); };
+  }, []);
   const charMotion = useRef<Motion>({ speed: 0 });
   const carMotion = useRef<CarMotion>({ speed: 0, steer: 0 });
   const { camera, gl, size, scene } = useThree();
@@ -34,28 +50,43 @@ export function Player() {
 
   useEffect(() => bindKeyboard(doAction), []);
 
-  // drag to orbit, wheel to zoom
+  // Free look: click the scene to lock the cursor and steer the camera with the mouse (Esc releases it).
+  // Touch and locked-out browsers fall back to dragging.
   useEffect(() => {
     const el = gl.domElement;
     let drag: { x: number; y: number; id: number } | null = null;
-    const down = (e: PointerEvent) => { if (e.pointerType === 'mouse' && e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; };
+    const look = (dx: number, dy: number) => {
+      rt.camYaw -= dx * 0.0032;
+      rt.camPitch = Math.max(0.04, Math.min(0.95, rt.camPitch + dy * 0.0024));
+      rt.lastDrag = performance.now() / 1000;
+    };
+    const canLook = () => { const g = useGame.getState(); return g.phase === 'explore' && g.camMode === 'follow' && !g.planOpen && !g.mapOpen && !g.dialog; };
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') {
+        if (e.button === 0 && canLook() && document.pointerLockElement !== el) el.requestPointerLock?.();
+        return;
+      }
+      drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    };
     const move = (e: PointerEvent) => {
+      if (document.pointerLockElement === el) { if (canLook()) look(e.movementX, e.movementY); return; }
       if (!drag || drag.id !== e.pointerId) return;
-      rt.camYaw -= (e.clientX - drag.x) * 0.006;
-      rt.camPitch = Math.max(0.04, Math.min(0.95, rt.camPitch + (e.clientY - drag.y) * 0.004));
-      drag.x = e.clientX; drag.y = e.clientY; rt.lastDrag = performance.now() / 1000;
+      look((e.clientX - drag.x) * 1.9, (e.clientY - drag.y) * 1.7);
+      drag.x = e.clientX; drag.y = e.clientY;
     };
     const up = () => { drag = null; };
+    // release the cursor whenever a menu opens
+    const unsub = useGame.subscribe(s => { if (!(s.phase === 'explore' && s.camMode === 'follow' && !s.planOpen && !s.mapOpen && !s.dialog) && document.pointerLockElement === el) document.exitPointerLock(); });
     const wheel = (e: WheelEvent) => { rt.camDist = Math.max(3.5, Math.min(14, rt.camDist + e.deltaY * 0.006)); };
     el.addEventListener('pointerdown', down); addEventListener('pointermove', move); addEventListener('pointerup', up);
     el.addEventListener('wheel', wheel, { passive: true });
-    return () => { el.removeEventListener('pointerdown', down); removeEventListener('pointermove', move); removeEventListener('pointerup', up); el.removeEventListener('wheel', wheel); };
+    return () => { unsub(); el.removeEventListener('pointerdown', down); removeEventListener('pointermove', move); removeEventListener('pointerup', up); el.removeEventListener('wheel', wheel); };
   }, [gl]);
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const g = useGame.getState();
-    const active = g.phase === 'explore' && !g.planOpen && !g.dialog && g.camMode === 'follow';
+    const active = g.phase === 'explore' && !g.planOpen && !g.mapOpen && !g.dialog && g.camMode === 'follow';
     const { x: ax, y: ay } = active ? axis() : { x: 0, y: 0 };
 
     if (rt.mode === 'walk') {
@@ -78,32 +109,50 @@ export function Player() {
       rt.cv = Math.max(-9, Math.min(34, rt.cv));
       rt.steer = damp(rt.steer, -ax, 8, dt);
       rt.ch += rt.steer * dt * 1.75 * Math.max(-1, Math.min(1, rt.cv / 8));
-      const res = collide(rt.cx + Math.sin(rt.ch) * rt.cv * dt, rt.cz + Math.cos(rt.ch) * rt.cv * dt, 2.1, trafficBoxes);
-      if (res.hit && Math.abs(rt.cv) > 7) { sfx.bump(); camShake.v = Math.min(1, camShake.v + Math.abs(rt.cv) / 30); rt.cv *= -0.25; }
-      else if (res.hit) rt.cv *= 0.6;
-      rt.cx = res.x; rt.cz = res.z;
+      // the car's footprint as two circles (bonnet and boot) instead of one big circle, so it only
+      // stops when the body actually touches something
+      const sx = Math.sin(rt.ch), sz = Math.cos(rt.ch);
+      let nx = rt.cx + sx * rt.cv * dt, nz = rt.cz + sz * rt.cv * dt, hit = false;
+      for (const o of [1.3, -1.3]) {
+        const px = nx + sx * o, pz = nz + sz * o;
+        const r = collide(px, pz, 0.95, trafficBoxes);
+        if (r.hit) { nx += r.x - px; nz += r.z - pz; hit = true; }
+      }
+      if (hit && Math.abs(rt.cv) > 7) { sfx.bump(); camShake.v = Math.min(1, camShake.v + Math.abs(rt.cv) / 30); rt.cv *= -0.25; }
+      else if (hit) rt.cv *= 0.6;
+      rt.cx = nx; rt.cz = nz;
+      // lamps: brake when slowing against the motion, white when reversing, indicators while turning
+      const cm = carMotion.current;
+      cm.brake = input.held.has('brake') || (throttle < 0 && rt.cv > 0.5) || (throttle > 0 && rt.cv < -0.5);
+      cm.reverse = rt.cv < -0.3;
+      if (Math.abs(rt.steer) > 0.35 && Math.abs(rt.cv) > 0.5) { signal.current.side = rt.steer > 0 ? 1 : -1; signal.current.hold = 0.8; }
+      else signal.current.hold = Math.max(0, signal.current.hold - dt);
+      cm.signal = signal.current.hold > 0 ? signal.current.side : 0;
       rt.px = rt.cx; rt.pz = rt.cz; rt.pSpeed = 0;
     }
     charMotion.current.speed = rt.pSpeed;
+    charMotion.current.action = rt.mode === 'walk' && performance.now() < scan.current.until ? scan.current.action : undefined;
     carMotion.current.speed = rt.cv; carMotion.current.steer = rt.steer;
 
     if (charRef.current) {
-      charRef.current.visible = rt.mode === 'walk';
+      charRef.current.visible = rt.mode === 'walk' && g.camMode !== 'phone' && g.camMode !== 'heist' && g.camMode !== 'prologue';
       charRef.current.position.set(rt.px, 0.28, rt.pz);
       charRef.current.rotation.y = rt.ph;
     }
-    if (carRef.current) { carRef.current.position.set(rt.cx, 0, rt.cz); carRef.current.rotation.y = rt.ch; }
+    if (carRef.current) { carRef.current.position.set(rt.cx, 0, rt.cz); carRef.current.rotation.y = rt.ch; carRef.current.visible = g.camMode !== 'heist'; } // the cutscene has its own thief and car
     // suspension feel: body rolls into turns, squats on throttle, dives on braking
     const sp = susp.current;
-    const accel = (rt.cv - sp.lastV) / Math.max(dt, 1e-3); sp.lastV = rt.cv;
-    sp.roll = damp(sp.roll, rt.steer * Math.min(1, Math.abs(rt.cv) / 18) * 0.055 * Math.sign(rt.cv || 1), 6, dt);
-    sp.pitch = damp(sp.pitch, Math.max(-0.045, Math.min(0.045, -accel * 0.0035)), 5, dt);
+    // acceleration smoothed over ~0.25 s: per-frame differences are noisy and made the body judder on its wheels
+    const rawAccel = (rt.cv - sp.lastV) / Math.max(dt, 1e-3); sp.lastV = rt.cv;
+    sp.accel = damp(sp.accel, rawAccel, 4, dt); const accel = sp.accel;
+    sp.roll = damp(sp.roll, rt.steer * Math.min(1, Math.abs(rt.cv) / 18) * 0.03 * Math.sign(rt.cv || 1), 5, dt);
+    sp.pitch = damp(sp.pitch, Math.max(-0.018, Math.min(0.018, -accel * 0.0016)), 4, dt);
     sp.bob += dt * Math.abs(rt.cv) * 0.9;
-    if (carBody.current) {
-      carBody.current.rotation.z = sp.roll;
-      carBody.current.rotation.x = sp.pitch;
-      carBody.current.position.y = Math.sin(sp.bob) * 0.008 * Math.min(1, Math.abs(rt.cv) / 10);
-    }
+    // applied by CarModel to the body only, so the wheels stay on the road
+    carMotion.current.roll = sp.roll; carMotion.current.pitch = sp.pitch;
+    carMotion.current.bob = 0;
+    if (rt.mode === 'walk') { carMotion.current.brake = false; carMotion.current.reverse = false; carMotion.current.signal = 0; }
+    if (headlight.current) headlight.current.intensity = (rt.mode === 'drive' ? 90 : 25) * ambience.dusk;
     // speed sells itself with a slight FOV kick
     const pc = camera as THREE.PerspectiveCamera;
     const fov = damp(pc.fov, 55 + (rt.mode === 'drive' ? Math.min(14, Math.abs(rt.cv) * 0.42) : 0), 3, dt);
@@ -115,11 +164,15 @@ export function Player() {
       near.npc = null;
       if (rt.mode === 'walk') for (const i of INFORMANTS) if (Math.hypot(i.x - rt.px, i.z - rt.pz) < 3.4) near.npc = i.id;
       const inf = INFORMANTS.find(i => i.id === near.npc);
+      // standing at a target's door: offer the scan right there
+      const fp = rt.mode === 'drive' ? { x: rt.cx, z: rt.cz } : { x: rt.px, z: rt.pz };
+      const atTarget = g.pings.length < 3 ? VAULTS.find(v => { const d = vaultDoor(v); return Math.hypot(d.x - fp.x, d.z - fp.z) < 7 && !g.pings.some(p => p.r === v.r && p.c === v.c); }) : undefined;
       const prompt = inf ? `E|Talk to ${inf.name}, ${inf.role.toLowerCase()}`
+        : atTarget ? `Q|Scan ${atTarget.name}`
         : near.car ? 'F|Get in the car'
         : rt.mode === 'drive' && Math.abs(rt.cv) < 4 ? 'F|Get out' : null;
       if (prompt !== g.prompt) g.set({ prompt });
-      rt.timeLeft = Math.max(0, rt.timeLeft - dt);
+      if (!g.tutorial && !g.phoneOpen && !g.mapOpen && g.camMode === 'follow') rt.timeLeft = Math.max(0, rt.timeLeft - dt);
     } else if (g.prompt) g.set({ prompt: null });
 
     // camera
@@ -127,14 +180,23 @@ export function Player() {
     if (g.camMode === 'orbit') {
       const t = clock.elapsedTime * 0.08;
       // slow orbit around the Arc; the Eiffel Tower swings through the background
-      tp = new THREE.Vector3(ARC.x + Math.cos(t * 0.6 + 2.4) * 34, 2.6 + Math.sin(t) * 0.8, ARC.z + Math.sin(t * 0.6 + 2.4) * 34);
-      tl = new THREE.Vector3(ARC.x, 13, ARC.z);
+      // character portrait: the thief on the right third, the Arc rising behind him; a gentle handheld drift
+      const H = TITLE_HERO, rx = -H.dz, rz = H.dx; // camera right vector when looking back toward the Arc
+      tp = new THREE.Vector3(H.x + H.dx * 5.2 + rx * 0.4 + Math.sin(t * 1.3) * 0.08, 1.35 + Math.sin(t) * 0.04, H.z + H.dz * 5.2 + rz * 0.4);
+      tl = new THREE.Vector3(H.x + rx * 1.9, 1.5, H.z + rz * 1.9);
       k = 2;
     } else if (g.camMode === 'top') {
       const portrait = size.width < size.height;
       tp = new THREE.Vector3(W / 2 - 10, portrait ? 470 : 300, W / 2 + (portrait ? 120 : 150));
       tl = new THREE.Vector3(W / 2 - 10, 0, W / 2 + 6);
       k = 1.8;
+    } else if (g.camMode === 'phone') {
+      // first person at eye height, head tilted down toward the phone in his hands
+      const fx = Math.sin(rt.ph), fz = Math.cos(rt.ph);
+      tp = new THREE.Vector3(rt.px + fx * 0.12, 1.66, rt.pz + fz * 0.12);
+      tl = new THREE.Vector3(rt.px + fx * 1.4, 1.05, rt.pz + fz * 1.4);
+      rt.camYaw = rt.ph; // when the phone closes the third-person camera starts right behind him
+      k = 7;
     } else { // follow (also the end point of the switch shot)
       const drive = rt.mode === 'drive';
       const fx = drive ? rt.cx : rt.px, fz = drive ? rt.cz : rt.pz;
@@ -179,7 +241,10 @@ export function Player() {
       }
       for (const beat of [0.05, 1.9, 2.45, 3.0]) if (T - dt < beat && T >= beat) sfx.whoosh();
       camPos.current.copy(p); camLook.current.copy(l);
-      if (T >= 3.75) { sw.t = 0; g.set({ camMode: 'follow' }); }
+      if (T >= 3.75) { sw.t = 0; g.set({ camMode: 'phone', phoneOpen: true }); } // land in first person, phone in hand
+    } else if (g.camMode === 'heist' || g.camMode === 'prologue') {
+      // the cutscene frames its own shots (with hard cuts), so follow it exactly
+      camPos.current.copy(heistCam.pos); camLook.current.copy(heistCam.look);
     } else {
       camPos.current.x = damp(camPos.current.x, tp.x, k, dt);
       camPos.current.y = damp(camPos.current.y, tp.y, k, dt);
@@ -195,13 +260,18 @@ export function Player() {
     camera.lookAt(camLook.current);
     // thin the haze when the camera lifts for the bird's-eye reveal
     const fog = scene.fog as THREE.Fog | null;
-    if (fog) { const top = g.camMode === 'top' || g.camMode === 'switch'; fog.near = damp(fog.near, top ? 900 : 320, 2, dt); fog.far = damp(fog.far, top ? 2600 : 2000, 2, dt); }
+    if (fog) { const top = g.camMode === 'top' || g.camMode === 'switch'; fog.near = damp(fog.near, top ? 400 : 320, 2, dt); fog.far = damp(fog.far, top ? 780 : 2000, 2, dt); }
   });
 
   return (
     <>
-      <group ref={charRef}><Person kind="thief" motion={charMotion} /></group>
-      <group ref={carRef}><group ref={carBody}><CarModel kind="coupe" paint="#14161b" motion={carMotion} /></group></group>
+      <group ref={charRef}><Person kind="thief" motion={charMotion} shadow phone /></group>
+      <group ref={carRef}>
+        <group ref={carBody}><CarModel kind="sedan" paint="#14161b" motion={carMotion} shadow lamps /></group>
+        {/* headlights: always mounted (a changing light count recompiles every shader), dimmed when parked */}
+        <primitive object={beamTarget.current} position={[0, 0, 14]} />
+        <spotLight ref={headlight} position={[0, 0.75, 2.3]} target={beamTarget.current} angle={0.55} penumbra={0.7} distance={45} decay={1.4} color="#fff1d6" intensity={0} />
+      </group>
     </>
   );
 }

@@ -3,7 +3,7 @@ import { bucket, cellRisk, informantAnswer, nextCells, pingResult, resolveOutcom
 import { VAULTS, EXITS, idx } from './world';
 
 const BANK = 0; // A6
-const bankRoute = [idx(4, 0)]; // A5 is the Pont exit, right next to the bank
+const bankRoute = [idx(4, 0)]; // A5 is the Bridge exit, right next to the bank
 
 describe('ping buckets', () => {
   it('maps distances to hot, warm and cold', () => {
@@ -59,7 +59,7 @@ describe('informants and deduction', () => {
     expect(informantAnswer('bartender', BANK, [])).toBe(false);
     expect(informantAnswer('cabbie', 0, [idx(2, 2)])).toBe(true);
     expect(informantAnswer('cabbie', 0, [idx(6, 2)])).toBe(false);
-    const pier = EXITS.findIndex(e => e.name === 'Pont');
+    const pier = EXITS.findIndex(e => e.name === 'Bridge');
     expect(informantAnswer('kid', 0, [idx(4, 1)], pier)).toBe(true);
   });
   it('rules out vaults that contradict decrypted tips', () => {

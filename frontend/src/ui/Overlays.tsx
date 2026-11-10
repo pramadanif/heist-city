@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useGame } from '../game/store';
 import { informantById } from '../game/actions';
 import { cellRisk, nextCells, routeValid, vaultFeasible, MAX_ROUTE } from '../game/logic';
@@ -7,60 +7,90 @@ import { short } from '../web3/heistClient';
 import { sfx } from '../game/sfx';
 import { LockIcon } from './icons';
 
+type Page = 'main' | 'how' | 'settings' | 'credits';
+interface Item { label: string; action?: () => void; locked?: boolean; value?: string }
+
 export function StartScreen() {
   const phase = useGame(s => s.phase);
   const start = useGame(s => s.startSolo);
-  const [how, setHow] = useState(false);
-  if (phase !== 'start') return null;
+  const quality = useGame(s => s.quality);
+  const setQuality = useGame(s => s.setQuality);
+  const muted = useGame(s => s.muted);
+  const set = useGame(s => s.set);
+  const ready = useGame(s => s.ready);
+  const [page, setPage] = useState<Page>('main');
+  const [sel, setSel] = useState(0);
+
+  const cycleQuality = () => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low');
+  const toggleSound = () => { sfx.setMuted(!muted); set({ muted: !muted }); };
+  const go = (p: Page) => { setPage(p); setSel(0); sfx.step(); };
+  const items: Item[] = page === 'main' ? [
+    { label: 'Play', action: () => start() },
+    { label: 'Tutorial', action: () => start({ tutorial: true }) },
+    { label: 'Versus', locked: true },
+    { label: 'How to play', action: () => go('how') },
+    { label: 'Settings', action: () => go('settings') },
+    { label: 'Credits', action: () => go('credits') },
+  ] : page === 'settings' ? [
+    { label: 'Graphics', value: quality, action: cycleQuality },
+    { label: 'Sound', value: muted ? 'off' : 'on', action: toggleSound },
+    { label: 'Back', action: () => go('main') },
+  ] : [{ label: 'Back', action: () => go('main') }];
+
+  useEffect(() => {
+    if (phase !== 'start' || !ready) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); setSel(i => (i + 1) % items.length); sfx.step(); }
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); setSel(i => (i - 1 + items.length) % items.length); sfx.step(); }
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); const it = items[sel]; if (it && !it.locked) it.action?.(); }
+      if (e.code === 'Escape' && page !== 'main') go('main');
+    };
+    const unlock = () => sfx.unlock();
+    addEventListener('keydown', onKey); addEventListener('pointerdown', unlock, { once: true });
+    return () => { removeEventListener('keydown', onKey); removeEventListener('pointerdown', unlock); };
+  });
+  if (phase !== 'start' || !ready) return null;
+
   return (
-    <div className="title-screen">
-      <div className="ts-shade" />
-      <div className="ts-grain" />
-      <div className="letterbox top" /><div className="letterbox bottom" />
-
-      <section className="ts-main">
-        <div className="ts-eyebrow">Paris · VIII<sup>e</sup> arrondissement</div>
-        <h1 className="ts-title"><span className="ts-heist">Heist</span><span className="ts-city">City</span></h1>
-        <div className="ts-rule"><i /><em>le casse confidentiel</em><i /></div>
-        <p className="ts-tag">The city hides the gold. The police hide the roadblocks. You hide the getaway. Nothing is revealed until the vault opens.</p>
-
-        <nav className="ts-menu" aria-label="Main menu">
-          <button className="ts-item primary" onClick={start} autoFocus>
-            <span className="ts-label"><b>Solo Heist</b><small>The city plays the police · 1 wallet · about 3 minutes</small></span>
-            <span className="ts-arrow" aria-hidden="true">→</span>
-          </button>
-          <button className="ts-item" disabled>
-            <span className="ts-label"><b>Versus</b><small>Invite a rival to play the police · coming soon</small></span>
-            <span className="ts-lock"><LockIcon /></span>
-          </button>
-          <button className="ts-item" onClick={() => setHow(h => !h)} aria-expanded={how}>
-            <span className="ts-label"><b>How the secrecy works</b><small>Fully homomorphic encryption, in three steps</small></span>
-            <span className="ts-arrow" aria-hidden="true">{how ? '−' : '+'}</span>
-          </button>
-        </nav>
-
-        {how && (
-          <ol className="ts-how">
-            <li><b>Sealed by the city.</b> The gold vault and three roadblocks are drawn with onchain randomness and stored encrypted. Nobody can read them, not even the deployer.</li>
-            <li><b>Questions on ciphertext.</b> Pings and informants compute on the encrypted state. Only you can decrypt the answer.</li>
-            <li><b>The reveal.</b> When you commit your plan, the outcome is computed while still encrypted, then every secret is decrypted publicly so anyone can verify the round.</li>
-          </ol>
+    <div className="title">
+      <div className="title-shade" />
+      <div className="title-col">
+        <h1 className="title-logo">Heist City</h1>
+        {page === 'how' && (
+          <div className="title-page">
+            <h2>How to play</h2>
+            <p>The gold is in one of eight targets and three police roadblocks are hidden in the streets. The city sealed both onchain, encrypted. Nobody can read them.</p>
+            <p>Walk or drive around. Ping the scanner to learn whether the gold is hot or cold, and pay informants for tips. Only you can decrypt the answers.</p>
+            <p>Pick a target, draw your getaway route and pull the heist. The outcome is computed while still encrypted, then every secret is revealed.</p>
+            <dl className="title-keys">
+              <dt>W A S D</dt><dd>Move</dd><dt>Shift</dt><dd>Run</dd><dt>F</dt><dd>Car</dd>
+              <dt>Q</dt><dd>Ping</dd><dt>E</dt><dd>Talk</dd><dt>M</dt><dd>City map and heist planner</dd>
+            </dl>
+          </div>
         )}
-      </section>
-
-      <aside className="ts-badge">
-        <span className="ts-badge-k">Powered by</span>
-        <b>Zama FHEVM</b>
-        <span>Sepolia testnet · encrypted state · onchain randomness</span>
-      </aside>
-
-      <footer className="ts-footer">
-        <div className="ts-keys">
-          <span><kbd>W A S D</kbd>move</span><span><kbd>Shift</kbd>run</span><span><kbd>Drag</kbd>look</span>
-          <span><kbd>F</kbd>car</span><span><kbd>Q</kbd>ping</span><span><kbd>E</kbd>talk</span><span><kbd>M</kbd>plan</span>
-        </div>
-        <div className="ts-proto">Prototype · encryption and Sepolia transactions are simulated in the browser</div>
-      </footer>
+        {page === 'credits' && (
+          <div className="title-page">
+            <h2>Credits</h2>
+            <p>Landmarks: Tour Eiffel, Arc de Triomphe, Palais Garnier, Panthéon, Sacré-Cœur and Notre-Dame by Codriver / 9570-6198 Québec inc., CC BY 4.0. Map data © OpenStreetMap contributors.</p>
+            <p>Cars by Daniel Zhabotinsky and SANYABEAST, CC BY 4.0. Characters: Microsoft Rocketbox, MIT.</p>
+            <p>Sky, trees and textures: Poly Haven, CC0. Built on the Zama Protocol.</p>
+          </div>
+        )}
+        <ul className="title-menu" role="menu">
+          {items.map((it, i) => (
+            <li key={it.label} role="none">
+              <button role="menuitem" className={`${i === sel ? 'on' : ''} ${it.locked ? 'locked' : ''}`}
+                onMouseEnter={() => { if (i !== sel) { setSel(i); sfx.step(); } }}
+                onClick={() => { if (!it.locked) it.action?.(); }} aria-disabled={it.locked}>
+                <span>{it.label}</span>
+                {it.value && <em>{it.value}</em>}
+                {it.locked && <LockIcon />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="title-foot">v0.1 · Sepolia testnet · Zama FHEVM</div>
     </div>
   );
 }
@@ -131,7 +161,7 @@ export function PlanBoard() {
 
   const click = (i: number) => {
     const { r, c } = cellOf(i); const vi = vaultAt(r, c);
-    if (target === null) { if (vi >= 0) { g.setPlan(vi, []); sfx.step(); } else g.showToast('Pick a vault first.'); return; }
+    if (target === null) { if (vi >= 0) { g.setPlan(vi, []); sfx.step(); } else g.showToast('Pick a target first.'); return; }
     if (vi === target && route.length === 0) { g.setPlan(null, []); return; }
     if (route.length && route[route.length - 1] === i) { g.setPlan(target, route.slice(0, -1)); return; }
     if (next.includes(i)) { g.setPlan(target, [...route, i]); sfx.step(); return; }
@@ -151,6 +181,7 @@ export function PlanBoard() {
               {Array.from({ length: 64 }, (_, i) => {
                 const { r, c } = cellOf(i); const vi = vaultAt(r, c), ei = exitAt(r, c);
                 const cls = ['cell', cellRisk(r, c, intel)];
+                if (g.tutorial && ((g.tutStep === 5 && i === 5 * 8) || (g.tutStep === 6 && i === 4 * 8))) cls.push('tut');
                 if (vi >= 0) { cls.push('vault'); if (!feasible[vi]) cls.push('ruled'); if (target === vi) cls.push('target'); }
                 if (ei >= 0) cls.push('exit');
                 const ri = route.indexOf(i); if (ri >= 0) cls.push('route');
@@ -174,15 +205,15 @@ export function PlanBoard() {
           </div>
           <div className="plan-side">
             <section>
-              <h3><span className="n">1</span>Pick the vault</h3>
-              <p>{pings.length || intel.length ? `Worked out in your browser from your decrypted tips. ${left} of 8 vaults still fit:` : 'No tips yet, so all 8 vaults are possible. Ping or ask an informant to narrow it down.'}</p>
+              <h3><span className="n">1</span>Pick the target</h3>
+              <p>{pings.length || intel.length ? `Worked out in your browser from your decrypted tips. ${left} of 8 targets still fit:` : 'No tips yet, so all 8 targets are possible. Ping or ask an informant to narrow it down.'}</p>
               <div className="chips">{VAULTS.map((v, i) => <span key={v.short} className={`chip ${feasible[i] ? 'ok' : 'no'}`}>{v.short}</span>)}</div>
             </section>
             <section>
               <h3><span className="n">2</span>Draw the escape route</h3>
-              <p>Click a glowing cell next to the vault, then step cell by cell to any exit. Up to {MAX_ROUTE} cells. Click the last cell again to undo it.</p>
+              <p>Click a glowing cell next to the target, then step cell by cell to any exit. Up to {MAX_ROUTE} cells. Click the last cell again to undo it.</p>
               <p className="mono routeinfo">
-                {target === null ? 'Choose a vault on the board first.'
+                {target === null ? 'Choose a target on the board first.'
                   : !L ? `Start next to ${VAULTS[target].short} (${cname(VAULTS[target].r, VAULTS[target].c)}).`
                   : `${route.map(i => cname(cellOf(i).r, cellOf(i).c)).join(' → ')}  (${L}/${MAX_ROUTE})${lastExit ? `  ✓ out by the ${lastExit.name}` : ''}`}
               </p>
@@ -199,7 +230,7 @@ route    8 × euint8   ${L} real + ${MAX_ROUTE - L} padding
 Padding hides how long your route is.
 All 9 values are encrypted in this tab before they leave it.`}</pre>
             </section>
-            <button className="crack wide" disabled={!valid} onClick={g.commit}>Encrypt &amp; crack <span className="crack-lock"><LockIcon /></span></button>
+            <button className="crack wide" disabled={!valid} onClick={g.commit}>Encrypt &amp; go <span className="crack-lock"><LockIcon /></span></button>
           </div>
         </div>
       </div>
@@ -219,7 +250,7 @@ export function ResultPanel() {
   const secs = Math.round((performance.now() - g.startedAt) / 1000);
   const T = {
     escape: ['Clean getaway', `You cracked ${tv.name} and slipped out by the ${ex?.name}. The cop never saw your route, and you never saw their roadblocks.`],
-    busted: [`Busted at ${caughtCell !== null ? cname(cellOf(caughtCell).r, cellOf(caughtCell).c) : ''}`, `Your route ran into a roadblock that was sealed before you started. ${rv.target === rv.gold ? 'You had the right vault, too.' : `The gold was in ${gv.name} anyway.`}`],
+    busted: [`Busted at ${caughtCell !== null ? cname(cellOf(caughtCell).r, cellOf(caughtCell).c) : ''}`, `Your route ran into a roadblock that was sealed before you started. ${rv.target === rv.gold ? 'You had the right target, too.' : `The gold was in ${gv.name} anyway.`}`],
     empty: ['Empty safe', `You got out clean by the ${ex?.name}, but the gold was in ${gv.name}.`],
   }[rv.outcome];
   return (
@@ -235,7 +266,7 @@ export function ResultPanel() {
             <div className="vwrap"><table>
               <thead><tr><th>Decrypted value</th><th>Cleartext</th><th>Handle / source</th></tr></thead>
               <tbody>
-                <tr><td>Gold vault</td><td className="mono">{gv.short} ({cname(gv.r, gv.c)}) = {rv.gold}</td><td className="mono">{short(rv.handles.gold)}</td></tr>
+                <tr><td>Gold target</td><td className="mono">{gv.short} ({cname(gv.r, gv.c)}) = {rv.gold}</td><td className="mono">{short(rv.handles.gold)}</td></tr>
                 <tr><td>Roadblocks</td><td className="mono">{rv.roadblocks.map(i => `${cname(cellOf(i).r, cellOf(i).c)} = ${i}`).join(', ')}</td><td className="mono">{rv.handles.roadblocks.map(short).join(' ')}</td></tr>
                 <tr><td>Your target</td><td className="mono">{tv.short} = {rv.target}</td><td className="mono">commitPlan</td></tr>
                 <tr><td>Your route</td><td className="mono">{rv.route.map(i => cname(cellOf(i).r, cellOf(i).c)).join(' → ')}</td><td className="mono">8 × euint8, padded</td></tr>

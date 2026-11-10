@@ -9,9 +9,9 @@ On a public blockchain every one of those secrets would be readable, so the game
 
 ## How a round works
 
-1. **Sealed by the city.** The gold vault (1 of 8) and three roadblocks (on an 8×8 grid) are drawn with onchain randomness and stored encrypted.
+1. **Sealed by the city.** The gold target (1 of 8 buildings) and three roadblocks (on an 8×8 grid) are drawn with onchain randomness and stored encrypted.
 2. **Explore.** Walk or drive through the quarter around the Arc de Triomphe. Ping the scanner to learn whether the gold is hot, warm or cold, and pay informants for yes/no tips. Every answer is computed on ciphertext and only you can decrypt it.
-3. **Plan.** Pick a vault and draw an escape route to an exit. Target and route are encrypted in the browser before they are sent.
+3. **Plan.** Pick a target and draw an escape route to an exit. Target and route are encrypted in the browser before they are sent.
 4. **Reveal.** The contract computes "caught?" and "success?" homomorphically, then everything is decrypted publicly and the getaway plays out. A Verify panel recomputes the result from the public values.
 
 ## Run it locally
@@ -24,7 +24,7 @@ npm test          # game-rule unit tests
 npm run build
 ```
 
-Controls: `WASD` move · `Shift` run · drag to look · `F` enter/exit car · `Q` ping · `E` talk · `M` plan the heist. A Graphics button in the HUD switches Low / Medium / High.
+Controls: `WASD` move · `Shift` run · drag to look · `F` enter/exit car · `Q` ping · `E` talk · `M` city map and planner. A Graphics button in the HUD switches Low / Medium / High.
 
 ## Tech
 

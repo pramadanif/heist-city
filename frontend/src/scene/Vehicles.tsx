@@ -4,8 +4,71 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { decalTexture } from './textures';
 import { preloadAsset, useAsset } from './assets';
+import { ambience } from '../game/ambience';
 
-export interface CarMotion { speed: number; steer: number }
+export interface CarMotion {
+  speed: number; steer: number;
+  /** body-only suspension: roll (rad), pitch (rad) and bounce (m); the wheels stay planted */
+  roll?: number; pitch?: number; bob?: number;
+  /** lamps, for cars that pass `lamps` */
+  brake?: boolean; reverse?: boolean; signal?: -1 | 0 | 1;
+}
+
+/** Live lamp state shared with the lens shader of one car. */
+type LampUniforms = { uTail: { value: number }; uRev: { value: number }; uSigL: { value: number }; uSigR: { value: number }; uHead: { value: number } };
+
+/**
+ * Lights the model's own lamp lenses instead of pasting glows on top: the lens material gets its texture as an
+ * emissive map, and a shader decides per pixel which lamp that part of the lens belongs to (rear red = tail/brake,
+ * rear white = reverse, outer corners = indicators, front = headlights). Bloom then spreads the light naturally.
+ */
+function buildLamps(body: THREE.Object3D, lens: RegExp, atlas: boolean, zones: readonly [number, number]): LampUniforms | null {
+  body.updateMatrixWorld(true);
+  const toCar = body.matrixWorld.clone().invert();
+  const box = new THREE.Box3().setFromObject(body);
+  const midZ = (box.max.z + box.min.z) / 2, cx = (box.max.x + box.min.x) / 2;
+  const u: LampUniforms = { uTail: { value: 0 }, uRev: { value: 0 }, uSigL: { value: 0 }, uSigR: { value: 0 }, uHead: { value: 0 } };
+  let found = false;
+  body.traverse(o => {
+    const mesh = o as THREE.Mesh;
+    const src = mesh.material as THREE.MeshStandardMaterial | undefined;
+    if (!mesh.isMesh || !src || !lens.test(src.name)) return;
+    found = true;
+    const m = src.clone();
+    m.onBeforeCompile = src.onBeforeCompile; // clone() drops custom shader hooks (the atlas repaint)
+    m.emissive.set('#ffffff'); m.emissiveMap = m.map ?? null; m.emissiveIntensity = 1;
+    const carMat = new THREE.Matrix4().multiplyMatrices(toCar, mesh.matrixWorld);
+    const prev = m.onBeforeCompile.bind(m);
+    m.onBeforeCompile = (sh, r) => {
+      prev(sh, r);
+      Object.assign(sh.uniforms, u, { uToCar: { value: carMat }, uMid: { value: midZ }, uCx: { value: cx }, uAtlas: { value: atlas ? 1 : 0 }, uZone: { value: new THREE.Vector2(zones[0], zones[1]) } });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uToCar; varying vec3 vCar;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCar = (uToCar * vec4(position, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        uniform float uTail, uRev, uSigL, uSigR, uHead, uMid, uCx, uAtlas; uniform vec2 uZone; varying vec3 vCar;`)
+        .replace('#include <emissivemap_fragment>', `
+        vec3 lens = texture2D(emissiveMap, vEmissiveMapUv).rgb;
+        float rear = step(vCar.z, uMid);
+        float side = sign(vCar.x - uCx);
+        float outer = smoothstep(uZone.y - 0.03, uZone.y + 0.03, abs(vCar.x - uCx));                    // outermost part of each cluster
+        // a lens pixel is clearly red by ratio, however dark the texture paints it; off-white paint never is
+        float redness = smoothstep(1.6, 2.6, lens.r / (max(lens.g, lens.b) + 0.012)) * step(0.015, lens.r);
+        float white = clamp((min(lens.r, min(lens.g, lens.b)) - 0.45) * 3.0, 0.0, 1.0) * (1.0 - redness);
+        float sig = side > 0.0 ? uSigR : uSigL;
+        float inner = 1.0 - smoothstep(uZone.x - 0.03, uZone.x + 0.03, abs(vCar.x - uCx));              // innermost part: reversing lamp
+        float lit = mix(max(max(redness, white), 0.35), redness, uAtlas);   // on an atlas only the red lens pixels are lamps
+        float lamp = mix(1.0, redness, uAtlas);
+        vec3 glow = rear * (vec3(1.0, 0.05, 0.02) * lit * uTail * (1.0 - outer * sig) * (1.0 - inner * min(uRev, 1.0))
+                          + vec3(1.0, 0.96, 0.9) * inner * uRev * lamp)
+                  + outer * sig * vec3(1.0, 0.42, 0.02) * 5.0 * mix(1.0, rear * redness, uAtlas)
+                  + (1.0 - rear) * vec3(1.0, 0.93, 0.8) * white * uHead * (1.0 - uAtlas);
+        totalEmissiveRadiance = glow;`);
+    };
+    m.customProgramCacheKey = () => (atlas ? 'car-lamps-atlas' : 'car-lamps');
+    mesh.material = m;
+  });
+  return found ? u : null;
+}
 
 function profile(points: [number, number][], width: number, bevel = 0.07) {
   const s = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
@@ -141,55 +204,151 @@ export function Sedan({ paint = '#f4f4f2', kind = 'civilian', flashing = false, 
 // ---------- real car models (CC-BY 4.0, see public/models/LICENSES-cars.md) ----------
 
 export const CARS = {
-  coupe: { url: '/models/cars/coupe_hatch/coupe_hatch.glb', body: /^body$/, wheels: ['wheel_1', 'wheel_4', 'wheel_2', 'wheel_3'], height: 1.36, length: 4.36 },
-  hatch: { url: '/models/cars/hatchback_modern/hatchback_modern.glb', body: /MODERNHATCH_body/, wheels: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'], height: 1.52, length: 4.04 },
-  sedan: { url: '/models/cars/sedan_generic/sedan_generic.glb', body: /solar_body/, wheels: [], height: 1.5, length: 4.55 },
+  coupe: { url: '/models/cars/coupe_hatch/coupe_hatch.glb', body: /^body$/, wheels: ['wheel_1', 'wheel_4', 'wheel_2', 'wheel_3'], height: 1.36, length: 4.36, zones: [0.53, 0.71] },
+  hatch: { url: '/models/cars/hatchback_modern/hatchback_modern.glb', body: /MODERNHATCH_body/, wheels: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'], height: 1.52, length: 4.04, atlas: true, zones: [0.6, 0.72] },
+  sedan: { url: '/models/cars/sedan_generic/sedan_generic.glb', body: /solar_body/, wheels: ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'], splitWheels: /^wheels_/, lens: /solar_headlights/, height: 1.5, length: 4.55, zones: [0.5, 0.64] },
   suv: { url: '/models/cars/suv_compact/suv_compact.glb', body: /dust_body/, wheels: [], height: 1.53, length: 4.32 },
   van: { url: '/models/cars/van_delivery_fr/van_delivery_fr.glb', body: /^body$/, wheels: ['wheel_01', 'wheel_003', 'wheel_02', 'wheel_004'], height: 2.25, length: 4.26 },
   scooter: { url: '/models/cars/scooter_vintage/scooter_vintage.glb', body: /BODY_MAIN/, wheels: [], height: 1.13, length: 1.8 },
 } as const;
 export type CarKind = keyof typeof CARS;
 
-const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
+
+let RIM_BLUR: THREE.Texture | null = null;
+function rimBlurTexture() {
+  if (RIM_BLUR) return RIM_BLUR;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d')!, r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, '#3a3d44'); r.addColorStop(0.18, '#2a2c31'); r.addColorStop(0.24, '#8a8f99'); r.addColorStop(0.7, '#6b7079');
+  r.addColorStop(0.84, '#9aa0aa'); r.addColorStop(0.93, '#4a4d54'); r.addColorStop(1, 'rgba(40,42,46,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+  RIM_BLUR = new THREE.CanvasTexture(c); RIM_BLUR.colorSpace = THREE.SRGBColorSpace;
+  return RIM_BLUR;
+}
 
 /** A loaded car with optional repaint, spinning and steering wheels, and a police or taxi kit. */
-export function CarModel({ kind, paint, livery, flashing = false, motion }: {
-  kind: CarKind; paint?: string; livery?: 'police' | 'taxi'; flashing?: boolean; motion?: MutableRefObject<CarMotion>;
+export function CarModel({ kind, paint, livery, flashing = false, motion, shadow = false, lamps = false }: {
+  kind: CarKind; paint?: string; livery?: 'police' | 'taxi'; flashing?: boolean; motion?: MutableRefObject<CarMotion>; shadow?: boolean;
+  /** working tail, brake, reverse and indicator lamps (the player's car) */
+  lamps?: boolean;
 }) {
   const spec = CARS[kind];
   const { scene } = useAsset(spec.url);
-  const { model, wheels } = useMemo(() => {
+  const { model, wheels, body, lights } = useMemo(() => {
     const model = scene.clone(true);
     model.traverse(o => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.castShadow = true; mesh.receiveShadow = true;
+      mesh.castShadow = shadow; mesh.receiveShadow = true;
       const mat = mesh.material as THREE.MeshStandardMaterial;
-      if (paint && spec.body.test(mat.name)) {
+      let onWheel = false; for (let p: THREE.Object3D | null = mesh; p; p = p.parent) if (/wheel/i.test(p.name)) onWheel = true;
+      if (paint && spec.body.test(mat.name) && 'atlas' in spec && spec.atlas) {
+        // one texture holds body, rims, lamps and trim: repaint only the pale body-paint pixels
+        if (onWheel) return;
+        const m = mat.clone(); m.metalness = 0.35; m.roughness = 0.32;
+        const col = new THREE.Color(paint);
+        m.onBeforeCompile = sh => {
+          sh.uniforms.uPaint = { value: col };
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uPaint;')
+            .replace('#include <map_fragment>', `#include <map_fragment>
+              float pl = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), ps = pl - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+              float paintMask = smoothstep(0.35, 0.6, pl) * (1.0 - smoothstep(0.06, 0.16, ps));
+              diffuseColor.rgb = mix(diffuseColor.rgb, uPaint * (0.55 + 0.45 * pl), paintMask);`);
+        };
+        m.customProgramCacheKey = () => 'car-paint-atlas';
+        mesh.material = m;
+      } else if (paint && spec.body.test(mat.name)) {
         const m = mat.clone(); m.color.set(paint); m.metalness = 0.35; m.roughness = 0.32; mesh.material = m;
       }
     });
     model.updateMatrixWorld(true);
-    // spin/steer axes expressed in each wheel's parent space, so rotations stay correct whatever the FBX hierarchy did
+    // Some models bake all four wheels into one mesh. Split it by quadrant into four wheel groups so they can
+    // spin and steer like separate wheels (the triangles are shared, only the index buffer is divided).
+    if ('splitWheels' in spec && spec.splitWheels) {
+      const toCar = model.matrixWorld.clone().invert();
+      const groups: Record<string, THREE.Group> = {};
+      const meshes: THREE.Mesh[] = [];
+      model.traverse(o => { if ((o as THREE.Mesh).isMesh && spec.splitWheels.test(o.name)) meshes.push(o as THREE.Mesh); });
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+      for (const mesh of meshes) {
+        const g = mesh.geometry, pos = g.attributes.position, m = mesh.matrixWorld.clone().premultiply(toCar);
+        const idx = g.index ? Array.from(g.index.array) : Array.from({ length: pos.count }, (_, i) => i);
+        const parts: Record<string, number[]> = { wheel_fl: [], wheel_fr: [], wheel_rl: [], wheel_rr: [] };
+        for (let t = 0; t < idx.length; t += 3) {
+          a.fromBufferAttribute(pos, idx[t]).applyMatrix4(m); b.fromBufferAttribute(pos, idx[t + 1]).applyMatrix4(m); c.fromBufferAttribute(pos, idx[t + 2]).applyMatrix4(m);
+          const x = a.x + b.x + c.x, z = a.z + b.z + c.z;
+          parts[`wheel_${z > 0 ? 'f' : 'r'}${x > 0 ? 'l' : 'r'}`].push(idx[t], idx[t + 1], idx[t + 2]);
+        }
+        for (const [name, tri] of Object.entries(parts)) {
+          if (!tri.length) continue;
+          const part = g.clone(); part.setIndex(tri);
+          // bounds from this wheel's own triangles (three would measure the whole shared position buffer)
+          const bb = new THREE.Box3(); for (const k of tri) bb.expandByPoint(a.fromBufferAttribute(pos, k));
+          part.boundingBox = bb; part.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
+          const piece = new THREE.Mesh(part, mesh.material); piece.castShadow = mesh.castShadow; piece.receiveShadow = true;
+          piece.position.copy(mesh.position); piece.quaternion.copy(mesh.quaternion); piece.scale.copy(mesh.scale);
+          let grp = groups[name]; if (!grp) { grp = new THREE.Group(); grp.name = name; mesh.parent!.add(grp); groups[name] = grp; }
+          grp.add(piece);
+        }
+        mesh.removeFromParent();
+      }
+      model.updateMatrixWorld(true);
+    }
+    // The FBX exports park each wheel's pivot far from the wheel and give every wheel its own arbitrary rotation,
+    // so rotating the original node spins or steers it about the wrong axis. Instead each wheel hangs from two clean
+    // pivots at its centre, aligned with the car: `steer` turns about the car's up axis, `spin` about its axle.
     const wheels = spec.wheels.map((name, i) => {
       const node = model.getObjectByName(name);
       if (!node || !node.parent) return null;
-      const inv = node.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
-      return { node, q0: node.quaternion.clone(), spin: X.clone().applyQuaternion(inv), up: Y.clone().applyQuaternion(inv), front: i < 2 };
-    }).filter(Boolean) as { node: THREE.Object3D; q0: THREE.Quaternion; spin: THREE.Vector3; up: THREE.Vector3; front: boolean }[];
-    return { model, wheels };
-  }, [scene, paint, spec]);
+      const centre = new THREE.Box3().setFromObject(node).getCenter(new THREE.Vector3());
+      const steer = new THREE.Group(), spin = new THREE.Group();
+      steer.position.copy(centre);
+      model.add(steer); steer.add(spin);
+      steer.updateMatrixWorld(true);
+      spin.attach(node); // keeps the wheel exactly where it was
+      // a motion-blurred rim that fades in at speed, as games do, so the slotted rim never strobes
+      const wb = new THREE.Box3().setFromObject(node), r = (wb.max.y - wb.min.y) / 2;
+      const outerX = (centre.x > 0 ? wb.max.x : wb.min.x) - centre.x + Math.sign(centre.x) * 0.012;
+      const blur = new THREE.Mesh(new THREE.CircleGeometry(r * 0.62, 40), new THREE.MeshStandardMaterial({ map: rimBlurTexture(), transparent: true, opacity: 0, depthWrite: false, roughness: 0.4, metalness: 0.6 }));
+      blur.position.x = outerX; blur.rotation.y = Math.sign(centre.x) * Math.PI / 2;
+      steer.add(blur);
+      return { steer, spin, blur, front: i < 2 };
+    }).filter(Boolean) as { steer: THREE.Group; spin: THREE.Group; blur: THREE.Mesh; front: boolean }[];
+    // everything except the wheels hangs from `body`, so suspension roll and pitch tilt the body, never the wheels
+    const body = new THREE.Group();
+    for (const c of [...model.children]) if (!wheels.some(w => w.steer === c)) body.attach(c);
+    model.add(body);
+    const atlas = 'atlas' in spec && !!spec.atlas;
+    const lensRe = 'lens' in spec ? spec.lens : atlas ? spec.body : /headlight_glass|light_glass|lamp/i;
+    // a lens that shares its texture with other parts is treated like an atlas: only clearly red pixels are lamps
+    const lights = lamps ? buildLamps(body, lensRe, atlas || 'lens' in spec, 'zones' in spec ? spec.zones : [0.53, 0.71]) : null;
+    return { model, wheels, body, lights };
+  }, [scene, paint, spec, shadow, lamps]);
   const angle = useRef(0);
   const red = useRef<THREE.MeshStandardMaterial>(null), blue = useRef<THREE.MeshStandardMaterial>(null);
-  const qa = useMemo(() => new THREE.Quaternion(), []), qb = useMemo(() => new THREE.Quaternion(), []);
   useFrame(({ clock }, dt) => {
-    if (motion && wheels.length) {
-      angle.current += (motion.current.speed / 0.33) * dt;
+    const mo = motion?.current;
+    if (mo && wheels.length) {
+      // The rim has ~20 slots (one every 0.31 rad), so more than ~0.12 rad per frame strobes backwards.
+      // Cap the visible spin there and let the blurred disc take over as speed builds.
+      angle.current += Math.max(-0.12, Math.min(0.12, (mo.speed / 0.31) * dt));
+      const blurA = THREE.MathUtils.clamp((Math.abs(mo.speed) - 2.5) / 4, 0, 0.92);
       for (const w of wheels) {
-        qa.setFromAxisAngle(w.spin, angle.current);
-        if (w.front) { qb.setFromAxisAngle(w.up, motion.current.steer * 0.45); w.node.quaternion.copy(qb).multiply(qa).multiply(w.q0); }
-        else w.node.quaternion.copy(qa).multiply(w.q0);
+        w.spin.rotation.x = angle.current;
+        w.steer.rotation.y = w.front ? mo.steer * 0.45 : 0;
+        (w.blur.material as THREE.MeshStandardMaterial).opacity = blurA;
+        w.blur.visible = blurA > 0.01;
       }
+    }
+    if (mo) { body.rotation.set(mo.pitch ?? 0, 0, mo.roll ?? 0); body.position.y = mo.bob ?? 0; }
+    if (mo && lights) {
+      const blink = (clock.elapsedTime % 0.7) < 0.38;
+      const k = 1 - Math.exp(-dt * 18); // lamps ramp up and down like real bulbs instead of popping
+      lights.uTail.value += ((mo.brake ? 6 : 0.9) - lights.uTail.value) * k;
+      lights.uRev.value += ((mo.reverse ? 4 : 0) - lights.uRev.value) * k;
+      lights.uSigL.value += ((mo.signal === -1 && blink ? 1 : 0) - lights.uSigL.value) * Math.min(1, k * 2);
+      lights.uSigR.value += ((mo.signal === 1 && blink ? 1 : 0) - lights.uSigR.value) * Math.min(1, k * 2);
+      lights.uHead.value = 2.2 * ambience.dusk;
     }
     if (red.current && blue.current) {
       const on = Math.sin(clock.elapsedTime * 14) > 0;
@@ -227,3 +386,41 @@ export function CarModel({ kind, paint, livery, flashing = false, motion }: {
 }
 
 Object.values(CARS).forEach(c => preloadAsset(c.url));
+
+/**
+ * A black stretch limousine made the way coachbuilders make them: the sedan is cut behind the front doors and
+ * lengthened. Vertices ahead of the cut move forward, those behind it move back, and the cabin in between is
+ * stretched, so the windows and sills run on unbroken.
+ */
+export function StretchLimo({ stretch = 2.6 }: { stretch?: number }) {
+  const { scene } = useAsset(CARS.sedan.url);
+  const model = useMemo(() => {
+    const m = scene.clone(true);
+    m.updateMatrixWorld(true);
+    const inv = m.matrixWorld.clone().invert();
+    const v = new THREE.Vector3();
+    const cut0 = -0.35, cut1 = 0.15; // a short band at mid-cabin is spread over `stretch`
+    m.traverse(o => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const toCar = mesh.matrixWorld.clone().premultiply(inv), back = toCar.clone().invert();
+      const g = mesh.geometry.clone(), pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(toCar);
+        if (v.z > cut1) v.z += stretch / 2;
+        else if (v.z < cut0) v.z -= stretch / 2;
+        else v.z = (v.z - cut0) / (cut1 - cut0) * (cut1 - cut0 + stretch) + cut0 - stretch / 2;
+        v.applyMatrix4(back); pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      g.computeBoundingBox(); g.computeBoundingSphere();
+      mesh.geometry = g;
+      const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+      if (CARS.sedan.body.test(mat.name)) { mat.color.set('#07080a'); mat.metalness = 0.6; mat.roughness = 0.18; mat.envMapIntensity = 1.6; }
+      else if (/void|glass_rim/i.test(mat.name)) { mat.color.set('#0b0c0e'); mat.map = null; mat.transparent = false; mat.opacity = 1; } // cabin and pillar trim, now long
+      else if (/glass/i.test(mat.name)) { mat.color.set('#050608'); mat.transparent = true; mat.opacity = 0.94; mat.metalness = 0.4; mat.roughness = 0.12; mat.envMapIntensity = 0.5; } // privacy glass
+      mesh.material = mat; mesh.castShadow = false; mesh.receiveShadow = true;
+    });
+    return m;
+  }, [scene, stretch]);
+  return <primitive object={model} />;
+}

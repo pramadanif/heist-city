@@ -3,7 +3,8 @@ import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { CELL, INFORMANTS, PARKED, PARKED_CIVILIAN, PROMENADE_X, cellCenter } from '../game/world';
+import { ARC, CELL, INFORMANTS, PARKED, PARKED_CIVILIAN, PROMENADE_X, TITLE_HERO, cellCenter } from '../game/world';
+import { ambience } from '../game/ambience';
 import { useGame } from '../game/store';
 import { Person, type Motion, type PersonKind } from './Person';
 import { CarModel, type CarMotion } from './Vehicles';
@@ -70,29 +71,51 @@ export const trafficBoxes: [number, number, number, number][] = [];
 const LOOPS = [
   { x0: CELL * 1, x1: CELL * 3, z0: CELL * 1, z1: CELL * 3, kind: 'sedan' as const, paint: '#5c6670', speed: 9, phase: 0 },
   { x0: CELL * 1, x1: CELL * 3, z0: CELL * 1, z1: CELL * 3, kind: 'van' as const, paint: '#e8e2d6', speed: 9, phase: 0.5 },
-  { x0: CELL * 5, x1: CELL * 7, z0: CELL * 5, z1: CELL * 7, kind: 'suv' as const, paint: '#7a1f1f', speed: 10, phase: 0.2 },
+  { x0: CELL * 5, x1: CELL * 7, z0: CELL * 5, z1: CELL * 7, kind: 'hatch' as const, paint: '#7a1f1f', speed: 10, phase: 0.2 },
   { x0: CELL * 5, x1: CELL * 7, z0: CELL * 1, z1: CELL * 3, kind: 'coupe' as const, paint: '#d8d4cc', speed: 10, phase: 0.7 },
 ];
+
+/** A point on the loop's right-hand lane: a rectangle with rounded corners, driven clockwise seen from above. */
+function lanePoint(loop: typeof LOOPS[number], d: number) {
+  const lane = 2, R = 6;
+  const X0 = loop.x0 + lane, X1 = loop.x1 - lane, Z0 = loop.z0 + lane, Z1 = loop.z1 - lane;
+  const sw = X1 - X0 - 2 * R, sh = Z1 - Z0 - 2 * R, arc = (Math.PI / 2) * R;
+  const per = 2 * (sw + sh) + 4 * arc;
+  d = ((d % per) + per) % per;
+  const corner = (cx: number, cz: number, a0: number, t: number) => { const a = a0 + t / R; return { x: cx + Math.sin(a) * R, z: cz - Math.cos(a) * R }; };
+  if (d < sw) return { x: X0 + R + d, z: Z0 };
+  if ((d -= sw) < arc) return corner(X1 - R, Z0 + R, 0, d);
+  if ((d -= arc) < sh) return { x: X1, z: Z0 + R + d };
+  if ((d -= sh) < arc) return corner(X1 - R, Z1 - R, Math.PI / 2, d);
+  if ((d -= arc) < sw) return { x: X1 - R - d, z: Z1 };
+  if ((d -= sw) < arc) return corner(X0 + R, Z1 - R, Math.PI, d);
+  if ((d -= arc) < sh) return { x: X0, z: Z1 - R - d };
+  d -= sh; return corner(X0 + R, Z0 + R, Math.PI * 1.5, d);
+}
+const laneLength = (loop: typeof LOOPS[number]) => { const lane = 2, R = 6; return 2 * (loop.x1 - loop.x0 - 2 * lane - 2 * R) + 2 * (loop.z1 - loop.z0 - 2 * lane - 2 * R) + 2 * Math.PI * R; };
 
 function TrafficCar({ loop, index }: { loop: typeof LOOPS[number]; index: number }) {
   const ref = useRef<THREE.Group>(null);
   const motion = useRef<CarMotion>({ speed: loop.speed, steer: 0 });
-  const lane = 2;
-  useFrame(({ clock }) => {
+  const heading = useRef(Math.PI / 2);
+  useFrame(({ clock }, dt) => {
     const g = ref.current; if (!g) return;
-    const w = loop.x1 - loop.x0, h = loop.z1 - loop.z0, per = 2 * (w + h);
-    let d = ((clock.elapsedTime * loop.speed) / per + loop.phase) % 1 * per;
-    let x: number, z: number, heading: number;
-    // clockwise seen from above, keeping to the right-hand lane as in France
-    if (d < w) { x = loop.x0 + d; z = loop.z0 + lane; heading = Math.PI / 2; }
-    else if ((d -= w) < h) { x = loop.x1 - lane; z = loop.z0 + d; heading = 0; }
-    else if ((d -= h) < w) { x = loop.x1 - d; z = loop.z1 - lane; heading = -Math.PI / 2; }
-    else { d -= w; x = loop.x0 + lane; z = loop.z1 - d; heading = Math.PI; }
-    g.position.set(x, 0, z);
-    g.rotation.y = heading;
-    trafficBoxes[index] = Math.abs(Math.sin(heading)) > 0.5 ? [x - 2.3, x + 2.3, z - 1, z + 1] : [x - 1, x + 1, z - 2.3, z + 2.3];
+    const d = clock.elapsedTime * loop.speed + loop.phase * laneLength(loop);
+    const p = lanePoint(loop, d), q = lanePoint(loop, d + 0.6);
+    const h = Math.atan2(q.x - p.x, q.z - p.z);
+    // steer from how fast the heading turns; the body eases through the bend instead of snapping 90°
+    let dh = h - heading.current; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    heading.current += dh * Math.min(1, dt * 12);
+    motion.current.steer += (THREE.MathUtils.clamp(dh / Math.max(dt, 1e-3) * 0.25, -1, 1) - motion.current.steer) * Math.min(1, dt * 6);
+    // indicate a turn ~14 m ahead, until the car is straight again (heading rising = turning left)
+    const a = lanePoint(loop, d + 14), b = lanePoint(loop, d + 14.6);
+    let ahead = Math.atan2(b.x - a.x, b.z - a.z) - h; ahead = Math.atan2(Math.sin(ahead), Math.cos(ahead));
+    motion.current.signal = Math.abs(ahead) > 0.25 ? (ahead > 0 ? 1 : -1) : Math.abs(motion.current.steer) > 0.15 ? (motion.current.steer > 0 ? 1 : -1) : 0;
+    g.position.set(p.x, 0, p.z);
+    g.rotation.y = heading.current;
+    trafficBoxes[index] = Math.abs(Math.sin(heading.current)) > 0.5 ? [p.x - 2.3, p.x + 2.3, p.z - 1, p.z + 1] : [p.x - 1, p.x + 1, p.z - 2.3, p.z + 2.3];
   });
-  return <group ref={ref}><CarModel kind={loop.kind} paint={loop.paint} motion={motion} /></group>;
+  return <group ref={ref}><CarModel kind={loop.kind} paint={loop.paint} motion={motion} lamps /></group>;
 }
 
 function Pedestrian({ w }: { w: Walker }) {
@@ -112,16 +135,160 @@ function Pedestrian({ w }: { w: Walker }) {
   return <group ref={ref}><Person kind={w.kind} motion={motion} /></group>;
 }
 
+// ---------- the Étoile roundabout: circling traffic and people on its pavement ----------
+const onRing = (a: number, r: number) => ({ x: ARC.x + Math.cos(a) * r, z: ARC.z + Math.sin(a) * r });
+const tangent = (a: number) => Math.atan2(-Math.sin(a), Math.cos(a)); // heading when moving toward increasing angle
+const HERO_ANGLE = Math.atan2(TITLE_HERO.z - ARC.z, TITLE_HERO.x - ARC.x);
+const RING_CARS = [
+  { kind: 'sedan' as const, paint: '#5c6670', phase: 0.0 },
+  { kind: 'van' as const, paint: '#e8e2d6', phase: 2.1 },
+  { kind: 'hatch' as const, paint: undefined, phase: 4.2 },
+];
+const RING_WALKERS: Walker[] = [
+  [HERO_ANGLE + 0.25, HERO_ANGLE + 0.75, 'man'], [HERO_ANGLE - 0.85, HERO_ANGLE - 0.45, 'woman'],
+  [HERO_ANGLE + 1.0, HERO_ANGLE + 1.6, 'woman'], [HERO_ANGLE - 1.7, HERO_ANGLE - 1.1, 'man'],
+].map(([a0, a1, kind], i) => {
+  const p = onRing(a0 as number, 34), q = onRing(a1 as number, 34);
+  return { kind: kind as PersonKind, a: [p.x, 0.02, p.z], b: [q.x, 0.02, q.z], speed: 1.1 + i * 0.08, offset: i * 0.27 };
+});
+
+/** Cars circling the roundabout anticlockwise, as they do around the real Étoile. */
+function RingCar({ car, index, show }: { car: typeof RING_CARS[number]; index: number; show: boolean }) {
+  const ref = useRef<THREE.Group>(null);
+  const motion = useRef<CarMotion>({ speed: 8, steer: 0.25 });
+  const R = 24.5, w = 8 / R;
+  useFrame(({ clock }) => {
+    const g = ref.current; if (!g) return;
+    const a = car.phase - clock.elapsedTime * w;
+    const p = onRing(a, R);
+    g.position.set(p.x, 0.025, p.z);
+    g.rotation.y = tangent(a) + Math.PI; // moving toward decreasing angle
+    // a hidden car must not leave an invisible obstacle behind, so its box moves far off the map
+    trafficBoxes[LOOPS.length + index] = show ? [p.x - 1.6, p.x + 1.6, p.z - 1.6, p.z + 1.6] : [-9999, -9998, -9999, -9998];
+  });
+  return <group ref={ref} visible={show}><CarModel kind={car.kind} paint={car.paint} motion={motion} /></group>;
+}
+
+/** The thief posing for the title screen, with a warm key light and a cool rim light. */
+function TitleHero({ show }: { show: boolean }) {
+  // Always mounted: adding or removing lights forces every shader to recompile, which flashed the
+  // screen black when the game started. The lights fade to zero instead and the group is hidden.
+  const key = useRef<THREE.PointLight>(null), rim = useRef<THREE.PointLight>(null);
+  const H = TITLE_HERO;
+  useFrame(() => {
+    const k = show ? 1 : 0;
+    if (key.current) key.current.intensity = 14 * ambience.dusk * k;
+    if (rim.current) rim.current.intensity = 22 * ambience.dusk * k;
+  });
+  return (
+    <>
+      {/* lights stay outside the hidden group: three.js stops counting invisible lights, which would recompile shaders */}
+      <pointLight ref={key} position={[H.x + H.dx * 2.2 + H.dz * 1.6, 2.6, H.z + H.dz * 2.2 - H.dx * 1.6]} color="#ffbe7a" distance={9} decay={1.5} />
+      <pointLight ref={rim} position={[H.x - H.dx * 1.4 - H.dz * 0.8, 2.4, H.z - H.dz * 1.4 + H.dx * 0.8]} color="#9cc0ff" distance={7} decay={1.5} />
+      <group visible={show}>
+      <group position={[H.x, 0.02, H.z]} rotation-y={Math.atan2(H.dx, H.dz) + 0.5}><Person kind="thief" idle="LookAround" /></group>
+      {/* the getaway car, parked at the kerb right behind him */}
+      {(() => { const p = onRing(HERO_ANGLE + 0.12, 28.4); return (
+        <group position={[p.x, 0, p.z]} rotation-y={tangent(HERO_ANGLE + 0.12) + Math.PI}><CarModel kind="sedan" paint="#14161b" /></group>
+      ); })()}
+      <TitleChase />
+      <TitleRoadblock />
+      {/* a frightened bystander staring at the police, and a woman running from the roadblock */}
+      {(() => { const p = onRing(HERO_ANGLE + 0.085, 32.4), cop = onRing(HERO_ANGLE + 0.36, 27); return (
+        <group position={[p.x, 0.02, p.z]} rotation-y={Math.atan2(cop.x - p.x, cop.z - p.z)}><Person kind="waiter" clipsFrom="informant" idle="Idle" /></group>
+      ); })()}
+      <TitleFleer />
+    </group>
+    </>
+  );
+}
+
+function RingCarsMount() {
+  const show = useGame(s => s.phase !== 'start');
+  return <>{RING_CARS.map((c, i) => <RingCar key={i} car={c} index={i} show={show} />)}</>;
+}
+
+/** Title-screen drama: a car fleeing round the Étoile with three police cruisers on its tail. */
+function TitleChase() {
+  const cars = useRef<(THREE.Group | null)[]>([]);
+  const motion = useRef<CarMotion>({ speed: 15, steer: 0.35 });
+  const R = 20, w = 15 / R;
+  const gaps = [0, 0.42, 0.78, 1.12];
+  useFrame(({ clock }) => {
+    const a0 = 1.3 - clock.elapsedTime * w;
+    gaps.forEach((g, i) => {
+      const c = cars.current[i]; if (!c) return;
+      const a = a0 + g, p = onRing(a, R + (i % 2 ? 0.6 : 0));
+      c.position.set(p.x, 0.025, p.z);
+      c.rotation.y = tangent(a) + Math.PI + (i ? Math.sin(clock.elapsedTime * 3 + i) * 0.05 : 0); // pursuers weave a little
+    });
+  });
+  return (
+    <>
+      {gaps.map((_, i) => (
+        <group key={i} ref={el => { cars.current[i] = el; }}>
+          {i === 0 ? <CarModel kind="sedan" paint="#7a1f1f" motion={motion} /> : <CarModel kind="hatch" livery="police" flashing motion={motion} />}
+        </group>
+      ))}
+    </>
+  );
+}
+
+/** A passer-by running away from the roadblock along the pavement, looping out of shot. */
+function TitleFleer() {
+  const ref = useRef<THREE.Group>(null);
+  const motion = useRef<Motion>({ speed: 3.6 });
+  const a0 = HERO_ANGLE + 0.3, a1 = HERO_ANGLE - 0.25, R = 33.2;
+  useFrame(({ clock }) => {
+    const g = ref.current; if (!g) return;
+    const t = (clock.elapsedTime * 0.11) % 1;
+    const a = a0 + (a1 - a0) * t, p = onRing(a, R);
+    g.position.set(p.x, 0.02, p.z);
+    g.rotation.y = tangent(a) + Math.PI; // she moves toward decreasing angle, away from the police
+  });
+  return <group ref={ref}><Person kind="woman" motion={motion} /></group>;
+}
+
+/** A police roadblock on the roundabout: two cruisers parked across the lane and officers standing guard. */
+function TitleRoadblock() {
+  const a = HERO_ANGLE + 0.36;
+  const c1 = onRing(a, 27.6), c2 = onRing(a + 0.11, 25.2);
+  const officers = [onRing(a - 0.06, 30.2), onRing(a + 0.04, 30.6), onRing(a + 0.17, 29.8)];
+  return (
+    <>
+      <group position={[c1.x, 0.02, c1.z]} rotation-y={tangent(a) + 0.9}><CarModel kind="hatch" livery="police" flashing /></group>
+      <group position={[c2.x, 0.02, c2.z]} rotation-y={tangent(a) - 0.7}><CarModel kind="hatch" livery="police" flashing /></group>
+      {officers.map((o, i) => (
+        <group key={i} position={[o.x, 0.02, o.z]} rotation-y={Math.atan2(TITLE_HERO.x - o.x, TITLE_HERO.z - o.z) + (i - 1) * 0.5}>
+          <Person kind="police" idle={i === 1 ? 'Idle' : 'LookAround'} />
+        </group>
+      ))}
+    </>
+  );
+}
+
+function TitleHeroMount() {
+  const show = useGame(s => s.phase === 'start');
+  return <TitleHero show={show} />;
+}
+
+function PoliceCar() {
+  const flashing = useGame(s => s.phase === 'reveal' || s.phase === 'done');
+  return <CarModel kind="hatch" livery="police" flashing={flashing} />;
+}
+
 export function Npcs() {
-  const phase = useGame(s => s.phase);
   return (
     <group>
+      <TitleHeroMount />
       {INFORMANTS.map(i => <Informant key={i.id} id={i.id} />)}
       {WALKERS.map((w, i) => <Pedestrian key={i} w={w} />)}
       {MORE_WALKERS.map((w, i) => <Pedestrian key={'m' + i} w={w} />)}
       {LOOPS.map((l, i) => <TrafficCar key={i} loop={l} index={i} />)}
+      <RingCarsMount />
+      {RING_WALKERS.map((w, i) => <Pedestrian key={'r' + i} w={w} />)}
       <group position={[PARKED.police.x, 0, PARKED.police.z]} rotation-y={PARKED.police.heading}>
-        <CarModel kind="hatch" livery="police" flashing={phase === 'reveal' || phase === 'done'} />
+        <PoliceCar />
         <group position={[-1.9, 0.28, 1.2]} rotation-y={-Math.PI / 2}><Person kind="police" idle="LookAround" /></group>
       </group>
       <group position={[PARKED.taxi.x, 0, PARKED.taxi.z]} rotation-y={PARKED.taxi.heading}>

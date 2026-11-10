@@ -1,0 +1,73 @@
+{
+  "id": "paris-palais-garnier",
+  "name": "Palais Garnier",
+  "origin": [
+    2.3317068760420785,
+    48.87203874002633
+  ],
+  "authoringFrame": {
+    "rotationAboutY": 0.27698375,
+    "center": [
+      0,
+      -5.525
+    ],
+    "scaleXZ": [
+      1,
+      1.079
+    ]
+  },
+  "units": "metres",
+  "axes": {
+    "x": "east",
+    "y": "up",
+    "z": "south"
+  },
+  "elevationDatum": "Local y=0 is the entrance plaza plane; terrain placement belongs to the host.",
+  "orientation": "Geometry is east/up/south. Explicit volumes and open courtyards are fixed in geographic orientation.",
+  "license": "CC-BY-4.0",
+  "codeLicense": "MIT",
+  "attribution": "Codriver / 9570-6198 Québec inc.; geographic placement © OpenStreetMap contributors",
+  "geographicDataLicense": "ODbL-1.0",
+  "geographicDataUrl": "https://www.openstreetmap.org/copyright",
+  "assets": {
+    "near": {
+      "url": "/models/buildings/paris-palais-garnier-near.glb",
+      "bytes": 175276,
+      "triangles": 17736,
+      "drawCalls": 6,
+      "bounds": {
+        "min": [
+          -68.44589889217573,
+          -2.38418573772492e-9,
+          -85.26010728455579
+        ],
+        "max": [
+          68.44589889217573,
+          72.05000305175781,
+          85.26010728455579
+        ]
+      }
+    },
+    "far": {
+      "url": "/models/buildings/paris-palais-garnier-far.glb",
+      "bytes": 66500,
+      "triangles": 5924,
+      "drawCalls": 6,
+      "bounds": {
+        "min": [
+          -67.8809626654521,
+          -2.38418573772492e-9,
+          -85.09950072308692
+        ],
+        "max": [
+          67.8809626654521,
+          72.05000305175781,
+          85.09950072308692
+        ]
+      }
+    }
+  },
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "copyright": "© 2026 9570-6198 Québec inc. (Codriver)",
+  "sourceUrl": "https://github.com/codriver-io/codriver-3d-assets/blob/main/src/peregrine/landmarks/paris-palaces-geometry.js"
+}

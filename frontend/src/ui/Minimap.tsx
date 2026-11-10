@@ -1,0 +1,89 @@
+// Rotating circular radar centered on the player, north marker riding the ring.
+import { useEffect, useRef } from 'react';
+import { focus, rt } from '../game/runtime';
+import { useGame } from '../game/store';
+import { ARC, BLOCK, CELL, EXITS, INFORMANTS, N, PARKS, PLAZA, QUAY_X, RIVER_W, VAULTS, cellCenter } from '../game/world';
+
+const RANGE = 95; // meters from center to ring
+
+export function Minimap() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const north = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let raf = 0;
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      const cv = canvas.current; if (!cv) return;
+      const g = cv.getContext('2d')!;
+      const S = cv.width, R = S / 2, k = R / RANGE;
+      const f = focus();
+      const heading = rt.mode === 'drive' ? rt.ch : rt.camYaw;
+      const st = useGame.getState();
+      g.save();
+      g.clearRect(0, 0, S, S);
+      g.beginPath(); g.arc(R, R, R, 0, Math.PI * 2); g.clip();
+      g.fillStyle = '#5b5f66'; g.fillRect(0, 0, S, S);
+      g.translate(R, R);
+      // north-up map (x right, z down), rotated so the view direction points up
+      const th = heading - Math.PI;
+      g.rotate(th);
+      g.scale(k, k);
+      g.translate(-f.x, -f.z);
+      // sea and beach
+      g.fillStyle = '#4f8f9c'; g.fillRect(QUAY_X - RIVER_W, -2000, RIVER_W, 4400);
+      g.fillStyle = '#d8ccb9'; g.fillRect(QUAY_X - RIVER_W, cellCenter(4, 0).z - 7, RIVER_W, 14);
+      
+      // blocks
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+        if (PLAZA.has(`${r}-${c}`)) continue;
+        const p = cellCenter(r, c), park = PARKS.has(`${r}-${c}`);
+        g.fillStyle = park ? '#7cb86a' : '#f2ede6';
+        g.fillRect(p.x - BLOCK / 2, p.z - BLOCK / 2, BLOCK, BLOCK);
+      }
+      // the Étoile roundabout with the Arc on its island
+      g.fillStyle = '#5b5f66'; g.beginPath(); g.arc(ARC.x, ARC.z, 31, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#d8ccb9'; g.beginPath(); g.arc(ARC.x, ARC.z, 17, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#d9b45a'; g.fillRect(ARC.x - 14, ARC.z - 7, 28, 14);
+      VAULTS.forEach((v, i) => {
+        const p = cellCenter(v.r, v.c);
+        const gold = st.revealed && st.phase !== 'explore' && st.revealed.gold === i;
+        g.fillStyle = gold ? '#d9b45a' : '#2c4570';
+        g.fillRect(p.x - 7, p.z - 7, 14, 14);
+      });
+      EXITS.forEach(e => {
+        const p = cellCenter(e.r, e.c);
+        const o = { N: [0, -CELL / 2], S: [0, CELL / 2], E: [CELL / 2, 0], W: [-CELL / 2, 0] }[e.side];
+        g.fillStyle = '#8fb4ee'; g.beginPath(); g.arc(p.x + o[0], p.z + o[1], 4.5, 0, Math.PI * 2); g.fill();
+      });
+      st.pings.forEach(p => {
+        const c = cellCenter(p.r, p.c);
+        g.fillStyle = p.result === 'HOT' ? '#ff5d73' : p.result === 'WARM' ? '#ffa24a' : '#7cc8ff';
+        g.globalAlpha = 0.55; g.fillRect(c.x - CELL / 2, c.z - CELL / 2, CELL, CELL); g.globalAlpha = 1;
+      });
+      INFORMANTS.forEach(i => {
+        g.fillStyle = st.askedInformants.includes(i.id) ? '#9a8f9e' : '#ffe14d';
+        g.beginPath(); g.arc(i.x, i.z, 3.6, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#13213a'; g.lineWidth = 1.2; g.stroke();
+      });
+      g.restore();
+      // player arrow (always pointing up)
+      g.save(); g.translate(R, R);
+      g.fillStyle = '#ffffff'; g.strokeStyle = '#13213a'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(0, -14); g.lineTo(10, 10); g.lineTo(0, 4); g.lineTo(-10, 10); g.closePath(); g.stroke(); g.fill();
+      g.restore();
+      // north marker rides the ring
+      if (north.current) {
+        const rr = cv.clientWidth / 2, th = heading - Math.PI;
+        north.current.style.transform = `translate(-50%,-50%) translate(${Math.sin(th) * rr}px, ${-Math.cos(th) * rr}px)`;
+      }
+    };
+    draw();
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return (
+    <div className="radar">
+      <canvas ref={canvas} width={320} height={320} />
+      <div className="radar-n" ref={north}>N</div>
+    </div>
+  );
+}

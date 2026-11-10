@@ -1,0 +1,80 @@
+{
+  "id": "paris-pantheon",
+  "name": "Panthéon",
+  "origin": [
+    2.3460828744678213,
+    48.8462024625551
+  ],
+  "authoringFrame": {
+    "rotationAboutY": 1.25244827,
+    "center": [
+      0,
+      -9.43
+    ],
+    "scaleXZ": [
+      1,
+      0.921
+    ]
+  },
+  "units": "metres",
+  "axes": {
+    "x": "east",
+    "y": "up",
+    "z": "south"
+  },
+  "rotationAboutY": 1.25244827,
+  "dimensions": {
+    "width": 82,
+    "length": 122,
+    "height": 82
+  },
+  "elevationDatum": "Local y=0 is the rigid foundation plane; the host samples and places the model on flat ground or terrain. No DEM, elevation or Mercator scale is baked.",
+  "footprint": "Approximate bounded architectural footprint in the rotated width × length envelope; public squares, streets and interior courtyards are excluded.",
+  "note": "Main cruciform mass and portico. Main body length 100 m, 22 columns (2 m diameter, 20 m tall), dome crown 82 m published by CMN; width, transept and roof tiers are estimates.",
+  "provenance": "Original procedural geometry commissioned for Codriver in 2026. Official photographs and publications informed proportions only. OpenStreetMap coordinates used for geographic placement; no third-party mesh, image or texture is included.",
+  "assets": {
+    "near": {
+      "url": "/models/buildings/paris-pantheon-near.glb",
+      "bytes": 154708,
+      "triangles": 16754,
+      "drawCalls": 5,
+      "bounds": {
+        "min": [
+          -71.9058331175589,
+          -5.7220457705398076e-8,
+          -57.13789484217319
+        ],
+        "max": [
+          66.78626652674265,
+          82,
+          57.313232953137714
+        ]
+      }
+    },
+    "far": {
+      "url": "/models/buildings/paris-pantheon-far.glb",
+      "bytes": 74628,
+      "triangles": 7122,
+      "drawCalls": 5,
+      "bounds": {
+        "min": [
+          -71.9058331175589,
+          -5.7220457705398076e-8,
+          -57.13789484217319
+        ],
+        "max": [
+          66.78626652674265,
+          82,
+          57.313232953137714
+        ]
+      }
+    }
+  },
+  "license": "CC-BY-4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "copyright": "© 2026 9570-6198 Québec inc. (Codriver)",
+  "attribution": "Codriver / 9570-6198 Québec inc.; geographic data © OpenStreetMap contributors",
+  "sourceUrl": "https://github.com/codriver-io/codriver-3d-assets/blob/main/src/peregrine/landmarks/paris-historic-geometry.js",
+  "geographicDataLicense": "ODbL-1.0",
+  "geographicDataUrl": "https://www.openstreetmap.org/copyright"
+}

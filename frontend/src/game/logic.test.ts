@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { bucket, cellRisk, informantAnswer, nextCells, pingResult, resolveOutcome, routeValid, vaultFeasible } from './logic';
+import { VAULTS, EXITS, idx } from './world';
+
+const BANK = 0; // A6
+const bankRoute = [idx(4, 0)]; // A5 is the Pont exit, right next to the bank
+
+describe('ping buckets', () => {
+  it('maps distances to hot, warm and cold', () => {
+    expect(bucket(0)).toBe('HOT');
+    expect(bucket(2)).toBe('HOT');
+    expect(bucket(3)).toBe('WARM');
+    expect(bucket(4)).toBe('WARM');
+    expect(bucket(5)).toBe('COLD');
+  });
+  it('measures from the gold vault', () => {
+    const v = VAULTS[BANK];
+    expect(pingResult(v.r, v.c, BANK)).toBe('HOT');
+    expect(pingResult(0, 7, BANK)).toBe('COLD');
+  });
+});
+
+describe('route rules', () => {
+  it('accepts a contiguous route that ends on an exit', () => {
+    expect(routeValid(BANK, bankRoute)).toBe(true);
+  });
+  it('rejects routes that skip cells or stop short of an exit', () => {
+    expect(routeValid(BANK, [idx(3, 0)])).toBe(false);
+    expect(routeValid(BANK, [idx(6, 0)])).toBe(false);
+    expect(routeValid(null, bankRoute)).toBe(false);
+  });
+  it('offers only neighbours of the route end as next steps', () => {
+    const next = nextCells(BANK, []);
+    expect(next.sort()).toEqual([idx(4, 0), idx(5, 1), idx(6, 0)].sort());
+    expect(nextCells(BANK, bankRoute)).toEqual([]);
+  });
+});
+
+describe('resolve', () => {
+  it('escapes when the vault is right and the route is clear', () => {
+    expect(resolveOutcome(BANK, bankRoute, BANK, [idx(0, 0), idx(1, 2), idx(7, 7)]).outcome).toBe('escape');
+  });
+  it('busts when any route cell is a roadblock', () => {
+    const r = resolveOutcome(BANK, bankRoute, BANK, [idx(4, 0), idx(1, 2), idx(7, 7)]);
+    expect(r.outcome).toBe('busted');
+    expect(r.caughtAt).toBe(0);
+  });
+  it('returns an empty safe for the wrong vault', () => {
+    expect(resolveOutcome(BANK, bankRoute, 1, [idx(0, 0), idx(1, 2), idx(7, 7)]).outcome).toBe('empty');
+  });
+  it('treats an invalid route as caught', () => {
+    expect(resolveOutcome(BANK, [idx(0, 0)], BANK, [idx(7, 7), idx(7, 6), idx(7, 5)]).outcome).toBe('busted');
+  });
+});
+
+describe('informants and deduction', () => {
+  it('answers the three questions from secret state', () => {
+    expect(informantAnswer('bartender', 1, [])).toBe(true);
+    expect(informantAnswer('bartender', BANK, [])).toBe(false);
+    expect(informantAnswer('cabbie', 0, [idx(2, 2)])).toBe(true);
+    expect(informantAnswer('cabbie', 0, [idx(6, 2)])).toBe(false);
+    const pier = EXITS.findIndex(e => e.name === 'Pont');
+    expect(informantAnswer('kid', 0, [idx(4, 1)], pier)).toBe(true);
+  });
+  it('rules out vaults that contradict decrypted tips', () => {
+    const pings = [{ r: 5, c: 0, result: 'HOT' as const }];
+    expect(vaultFeasible(BANK, pings, [])).toBe(true);
+    expect(vaultFeasible(1, pings, [])).toBe(false);
+    expect(vaultFeasible(BANK, [], [{ kind: 'bartender', answer: true }])).toBe(false);
+  });
+  it('shades cells by roadblock risk', () => {
+    expect(cellRisk(0, 0, [{ kind: 'cabbie', answer: true }])).toBe('risky');
+    expect(cellRisk(0, 0, [{ kind: 'cabbie', answer: false }])).toBe('safe');
+    expect(cellRisk(7, 7, [])).toBe('');
+  });
+});

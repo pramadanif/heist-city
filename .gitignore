@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+# hardhat (contracts, later)
+contracts/artifacts/
+contracts/cache/
+contracts/typechain-types/
+contracts/fhevmTemp/
+
+# design reference image (not an original asset; kept out of the public repo)
+Gemini_Generated_Image_*.jpeg

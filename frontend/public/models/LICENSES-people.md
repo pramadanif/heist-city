@@ -12,12 +12,13 @@ All files were made on 2026-11-10 from the **Microsoft Rocketbox Avatar Library*
 
 | File | Rocketbox avatar | Clips (Rocketbox animation file) |
 |---|---|---|
-| thief/thief.glb | Professions/Business_Male_01 | Idle (m_idle_neutral_01), Walk (m_walk_neutral_01), Run (m_run_neutral_01), LookAround (m_idle_look_around_01) |
+| thief/thief.glb | Professions/Business_Male_01 | Idle (m_idle_neutral_01), Walk (m_walk_neutral_01), Run (m_run_neutral_01), LookAround (m_idle_look_around_01), Phone (m_cell_phone_textmessage, first 8 s) |
 | informant/informant.glb | Adults/Male_Adult_18 (grey hoodie, hood up) | Idle (m_idle_nervous_01), Walk, Run, Talk (m_gestic_talk_neutral_01), IdleCalm (m_idle_neutral_01) |
 | waiter/waiter.glb | Professions/Business_Male_06 (white shirt, black trousers) | Idle, Walk, Run, Talk |
 | cab_driver/cab_driver.glb | Adults/Male_Adult_14 | Idle, Walk, Run, Talk |
 | pedestrian_male/pedestrian_male.glb | Adults/Male_Adult_01 | Idle, Walk, Run, LookAround |
 | pedestrian_female/pedestrian_female.glb | Adults/Female_Adult_01 | Idle (f_idle_neutral_01), Walk (f_walk_neutral_01), Run (f_run_neutral_01) |
+| boss/boss.glb | Professions/Business_Male_04 (grey waistcoat, bald) | Idle, Walk, Run, Talk (same clips as cab_driver) |
 | police/police.glb | Professions/Police_Male_01 | Idle, Walk, Run, LookAround |
 
 Walk and Run come from `all_animations_max_motextr_xy`; the other clips come from `all_animations_max_motextr_static`.

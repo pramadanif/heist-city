@@ -2,7 +2,7 @@
 
 Everything here was downloaded on 2026-11-10. All of it is **CC0 1.0** from Poly Haven (https://polyhaven.com/license), so no attribution is required. Optional credit: "Models and HDRI by Poly Haven (CC0)". No NC/ND or ripped assets are used.
 
-## paris/trees/plane_tree_jacaranda/ (plane_tree_lod1.gltf, textures/)
+## paris/trees/plane_tree_jacaranda/ (plane_tree_lod2.gltf, textures/; simplified to about 18k triangles)
 - Source: https://polyhaven.com/a/jacaranda_tree (1k glTF, plus the separate `leaves_alpha` 1k PNG)
 - Authors: Rob Tuytel and Rico Cilliers / Poly Haven
 - License: **CC0 1.0**

@@ -3,10 +3,12 @@
 import { useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { ARC, CELL, INFORMANTS, N, PARKS, PROMENADE_X, W, cellCenter } from '../game/world';
+import { ARC, CELL, INFORMANTS, N, PARKS, PROMENADE_X, VAULTS, W, cellCenter } from '../game/world';
+import { vaultDoor } from '../game/objective';
 import { useAsset } from './assets';
+import { chunkedInstances } from './chunk';
 
-const TREE_URL = '/models/paris/trees/plane_tree_jacaranda/plane_tree_lod1.gltf';
+const TREE_URL = '/models/paris/trees/plane_tree_jacaranda/plane_tree_lod2.gltf';
 const TABLE_URL = '/models/paris/props/outdoor_table_chair_set_01/outdoor_table_chair_set_01.gltf';
 const wind = { value: 0 };
 
@@ -26,31 +28,31 @@ function treeSpots(): Spot[] {
     add(p.x - 5, p.z - 5); add(p.x + 5, p.z + 4); add(p.x - 4, p.z + 6);
   }
   // a few trees along the cross streets
-  for (let c = 2; c < N; c += 2) for (let r = 1; r < N; r += 3) add(c * CELL, r * CELL + 15);
-  // nothing grows on the Étoile roundabout
-  return out.filter(t => Math.hypot(t.x - ARC.x, t.z - ARC.z) > 38);
+  // on the pavement beside the carriageway (the street centre line is at c * CELL, its kerb 4 m out)
+  for (let c = 2; c < N; c += 2) for (let r = 1; r < N; r += 3) add(c * CELL + 5.1, r * CELL + 15);
+  // nothing grows on the Étoile roundabout, or in front of a vault door
+  const doors = VAULTS.map(vaultDoor);
+  return out.filter(t => Math.hypot(t.x - ARC.x, t.z - ARC.z) > 38 && doors.every(d => Math.hypot(t.x - d.x, t.z - d.z) > 6));
 }
 
-/** Turns every mesh of a loaded model into one InstancedMesh placed at many spots. */
+/** Turns every mesh of a loaded model into instanced meshes (one per area) placed at many spots. */
 function useInstanced(url: string, spots: Spot[], patch?: (m: THREE.Material, name: string) => void, yOffset = 0.28) {
   const { scene } = useAsset(url);
   return useMemo(() => {
     scene.updateMatrixWorld(true);
-    const out: THREE.InstancedMesh[] = [];
+    const out: THREE.Group[] = [];
     const place = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     scene.traverse(o => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const mat = (mesh.material as THREE.Material).clone();
       patch?.(mat, mat.name);
-      const im = new THREE.InstancedMesh(mesh.geometry, mat, spots.length);
-      spots.forEach((s, i) => {
+      const matrices = spots.map(s => {
         q.setFromAxisAngle(up, s.r);
         place.compose(new THREE.Vector3(s.x, yOffset, s.z), q, new THREE.Vector3(s.s, s.s * 1.05, s.s));
-        im.setMatrixAt(i, place.clone().multiply(mesh.matrixWorld));
+        return place.clone().multiply(mesh.matrixWorld);
       });
-      im.castShadow = true; im.receiveShadow = true;
-      out.push(im);
+      out.push(chunkedInstances(mesh.geometry, mat, matrices));
     });
     return out;
   }, [scene, spots, patch]);
@@ -91,21 +93,21 @@ export function CafeTerrace() {
   return <>{meshes.map((m, i) => <primitive key={i} object={m} />)}</>;
 }
 
-/** Cast-iron candelabra lamp post with a four-sided lantern, painted dark green. */
-function Lamp({ x, z }: { x: number; z: number }) {
-  const iron = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1f2a24', metalness: 0.75, roughness: 0.4 }), []);
+/** Cast-iron candelabra lamp post with a four-sided lantern. */
+export function Lamp({ x, z }: { x: number; z: number }) {
+  const iron = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1d1f23', metalness: 0.75, roughness: 0.4 }), []);
   return (
     <group position={[x, 0.28, z]}>
-      <mesh material={iron} position={[0, 0.5, 0]} castShadow><cylinderGeometry args={[0.24, 0.34, 1.0, 16]} /></mesh>
-      <mesh material={iron} position={[0, 1.15, 0]} castShadow><torusGeometry args={[0.2, 0.05, 8, 20]} /></mesh>
+      <mesh material={iron} position={[0, 0.5, 0]}><cylinderGeometry args={[0.24, 0.34, 1.0, 16]} /></mesh>
+      <mesh material={iron} position={[0, 1.15, 0]}><torusGeometry args={[0.2, 0.05, 8, 20]} /></mesh>
       <mesh material={iron} position={[0, 2.8, 0]} castShadow><cylinderGeometry args={[0.07, 0.12, 4.2, 12]} /></mesh>
-      <mesh material={iron} position={[0, 4.95, 0]} castShadow><sphereGeometry args={[0.13, 12, 8]} /></mesh>
-      <mesh material={iron} position={[0, 5.25, 0]} castShadow><cylinderGeometry args={[0.32, 0.18, 0.12, 4]} /></mesh>
+      <mesh material={iron} position={[0, 4.95, 0]}><sphereGeometry args={[0.13, 12, 8]} /></mesh>
+      <mesh material={iron} position={[0, 5.25, 0]}><cylinderGeometry args={[0.32, 0.18, 0.12, 4]} /></mesh>
       <mesh position={[0, 5.62, 0]} rotation-y={Math.PI / 4}>
         <cylinderGeometry args={[0.38, 0.26, 0.62, 4, 1, true]} />
         <meshStandardMaterial color="#fff1cf" emissive="#ffc777" emissiveIntensity={2.2} transparent opacity={0.92} side={THREE.DoubleSide} toneMapped={false} />
       </mesh>
-      <mesh material={iron} position={[0, 6.05, 0]} rotation-y={Math.PI / 4} castShadow><coneGeometry args={[0.5, 0.42, 4]} /></mesh>
+      <mesh material={iron} position={[0, 6.05, 0]} rotation-y={Math.PI / 4}><coneGeometry args={[0.5, 0.42, 4]} /></mesh>
       <mesh material={iron} position={[0, 6.35, 0]}><sphereGeometry args={[0.06, 8, 6]} /></mesh>
     </group>
   );

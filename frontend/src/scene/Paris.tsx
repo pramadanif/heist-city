@@ -1,13 +1,17 @@
 // The parts of Paris around the playable quarter: Place de l'Étoile with its ring road and
 // radiating avenues, the Champ de Mars under the Eiffel Tower, an instanced skyline of
 // Haussmann blocks, and street furniture (Morris columns, Wallace fountains, a Métro entrance, flags).
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { ARC, CELL, EIFFEL, EXITS, MONUMENTS, N, PLAZA, PROMENADE_X, QUAY_X, RIVER_W, VAULTS, W, cellCenter } from '../game/world';
 import { CITY, GROUND_H, SLAB } from '../game/cityGen';
 import { usePbr } from './Landscape';
+import { chunkedInstances } from './chunk';
 import { facade } from './Buildings';
+import { Lamp } from './Props';
+import { ambience } from '../game/ambience';
 
 export const ETOILE = { inner: 17, outer: 31, walk: 36 };
 
@@ -53,23 +57,91 @@ export function Etoile() {
   );
 }
 
+/**
+ * The Champ de Mars and the tower's surroundings, laid out like the real thing: a pale gravel esplanade under
+ * the tower, an alley of lawns and trees down to the river, and the long parterres running away from it with
+ * rows of trimmed trees and lamp posts. Haussmann blocks (the skyline) line both sides.
+ */
 export function ChampDeMars() {
-  const grass = usePbr('coast_sand_01', [40, 120], { color: false });
-  const gravel = usePbr('cobblestone_pavement', [30, 30], { normalScale: 0.4 });
+  const lawn = usePbr('leafy_grass', [24, 12], { normalScale: 0.8 });
+  const gravel = usePbr('coast_sand_01', [60, 12], { normalScale: 0.5 });
+  const paving = usePbr('precast_stone_paving', [56, 56], { normalScale: 0.8 });
+  const lawnSmall = usePbr('leafy_grass', [8, 8], { normalScale: 0.8 });
+  const pool = useMemo(() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  }, []);
+  const E = EIFFEL;
+  // [x0, x1, z0, z1] rectangles in world space
+  const lawns = useMemo(() => {
+    const out: number[][] = [];
+    // between the tower and the river, either side of the Bridge axis
+    out.push([E.x + 66, QUAY_X - RIVER_W - 14, E.z - 58, E.z - 22], [E.x + 66, QUAY_X - RIVER_W - 14, E.z + 22, E.z + 58]);
+    // the long parterres, cut by cross paths every 90 m
+    for (let x = E.x - 70; x > E.x - 560; x -= 90) out.push([x - 82, x, E.z - 60, E.z - 18], [x - 82, x, E.z + 18, E.z + 60]);
+    return out;
+  }, [E.x, E.z]);
+  const { trunks, crowns, posts, lanterns } = useMemo(() => {
+    const t: THREE.Matrix4[] = [], c: THREE.Matrix4[] = [], p: THREE.Matrix4[] = [], l: THREE.Matrix4[] = [];
+    const o = new THREE.Object3D();
+    const tree = (x: number, z: number) => {
+      o.position.set(x, 1.6, z); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix(); t.push(o.matrix.clone());
+      // trimmed into a box, as the Champ de Mars plane trees are
+      o.position.set(x, 5.6, z); o.rotation.set(0, (x * 0.13) % 0.3, 0); o.scale.set(5.6, 4.6, 5.6); o.updateMatrix(); c.push(o.matrix.clone());
+    };
+    const lamp = (x: number, z: number) => {
+      o.position.set(x, 2.3, z); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix(); p.push(o.matrix.clone());
+      o.position.set(x, 4.75, z); o.updateMatrix(); l.push(o.matrix.clone());
+    };
+    for (let x = E.x - 72; x > E.x - 640; x -= 12) { tree(x, E.z - 66); tree(x, E.z + 66); }
+    for (let x = E.x + 70; x < QUAY_X - RIVER_W - 16; x += 12) { tree(x, E.z - 63); tree(x, E.z + 63); }
+    for (let x = E.x - 80; x > E.x - 640; x -= 30) { lamp(x, E.z - 15); lamp(x, E.z + 15); }
+    for (let x = E.x + 72; x < QUAY_X - RIVER_W - 16; x += 24) { lamp(x, E.z - 19); lamp(x, E.z + 19); }
+    for (const [dx, dz] of [[-62, -62], [62, -62], [-62, 62], [62, 62]]) lamp(E.x + dx, E.z + dz);
+    return { trunks: t, crowns: c, posts: p, lanterns: l };
+  }, [E.x, E.z]);
+  const meshes = useMemo(() => [
+    chunkedInstances(new THREE.CylinderGeometry(0.22, 0.32, 3.2, 8), new THREE.MeshStandardMaterial({ color: '#4a3b2c', roughness: 0.9 }), trunks, { shadows: false, size: 120 }),
+    chunkedInstances(new RoundedBoxGeometry(1, 1, 1, 2, 0.18), new THREE.MeshStandardMaterial({ color: '#7a5f28', roughness: 0.95 }), crowns, { shadows: false, size: 120 }),
+    chunkedInstances(new THREE.CylinderGeometry(0.07, 0.12, 4.6, 8), IRON, posts, { shadows: false, size: 120 }),
+    chunkedInstances(new THREE.BoxGeometry(0.45, 0.6, 0.45), new THREE.MeshStandardMaterial({ color: '#fff1cf', emissive: '#ffc777', emissiveIntensity: 2.2, toneMapped: false }), lanterns, { shadows: false, size: 120 }),
+  ], [trunks, crowns, posts, lanterns]);
   return (
-    <group position={[EIFFEL.x, 0, EIFFEL.z]}>
-      {/* gravel esplanade under the tower */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, 0]} receiveShadow>
-        <planeGeometry args={[240, 240]} />
-        <meshStandardMaterial {...gravel} color="#d9c9ac" roughness={1} />
+    <group>
+      {/* pale gravel over the whole park, a stone esplanade under the tower */}
+      <mesh rotation-x={-Math.PI / 2} position={[(E.x - 650 + QUAY_X - RIVER_W - 12) / 2, 0.02, E.z]} receiveShadow>
+        <planeGeometry args={[QUAY_X - RIVER_W - 12 - (E.x - 650), 150]} />
+        <meshStandardMaterial {...gravel} color="#d8cdb6" roughness={1} />
       </mesh>
-      {/* the long lawns running away from the tower */}
-      {[-28, 28].map(z => (
-        <mesh key={z} rotation-x={-Math.PI / 2} position={[-330, 0.05, z]} receiveShadow>
-          <planeGeometry args={[420, 44]} />
-          <meshStandardMaterial {...grass} color="#6fa357" roughness={1} />
+      {/* stone-paved esplanade under the tower, with a lawn bed in each quarter between the legs */}
+      <mesh rotation-x={-Math.PI / 2} position={[E.x, 0.04, E.z]} receiveShadow>
+        <planeGeometry args={[124, 124]} />
+        <meshStandardMaterial {...paving} color="#cfc8ba" />
+      </mesh>
+      {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => (
+        <mesh key={`${sx}${sz}`} position={[E.x + sx * 46, 0.14, E.z + sz * 46]} receiveShadow>
+          <boxGeometry args={[26, 0.2, 26]} />
+          <meshStandardMaterial {...lawnSmall} color="#c9c2a8" />
         </mesh>
       ))}
+      {/* warm floodlight pools at the four feet */}
+      {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => (
+        <mesh key={`g${sx}${sz}`} rotation-x={-Math.PI / 2} position={[E.x + sx * 22, 0.06, E.z + sz * 22]}>
+          <circleGeometry args={[14, 32]} />
+          <meshBasicMaterial map={pool} color={new THREE.Color(1.4, 0.9, 0.45)} transparent opacity={0.55} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+        </mesh>
+      ))}
+      {lawns.map(([x0, x1, z0, z1], i) => (
+        <group key={i}>
+          <mesh position={[(x0 + x1) / 2, 0.12, (z0 + z1) / 2]} receiveShadow>
+            <boxGeometry args={[Math.abs(x1 - x0), 0.2, z1 - z0]} />
+            <meshStandardMaterial {...lawn} color="#c9c2a8" />
+          </mesh>
+        </group>
+      ))}
+      {meshes.map((m, i) => <primitive key={i} object={m} />)}
     </group>
   );
 }
@@ -98,7 +170,7 @@ export function Skyline() {
     const busy = (x: number, z: number, r: number) =>
       (x > -36 && x < W + 6 && z > -40 && z < W + 10) ||                       // the playable quarter and its west row
       (Math.abs(x) < 10 + r) ||                                                 // the main avenue runs on north and south
-      (x > EIFFEL.x - 560 && x < EIFFEL.x + 130 && z > EIFFEL.z - 130 && z < EIFFEL.z + 130) || // Champ de Mars
+      (x > EIFFEL.x - 660 && x < EIFFEL.x + 130 && z > EIFFEL.z - 92 && z < EIFFEL.z + 92) ||   // Champ de Mars, lined by blocks either side
       (x < QUAY_X + 4 && x > QUAY_X - RIVER_W - 36) ||                         // the Seine and its far quay row
       MONUMENTS.some(m => Math.abs(x - m.x) < 100 + r && Math.abs(z - m.z) < 110 + r); // room around each monument
     for (let x = -700; x < 760; x += 34) for (let z = -1100; z < 700; z += 34) {
@@ -111,7 +183,7 @@ export function Skyline() {
     const facadeTex = skylineFacade(); facadeTex.wrapS = THREE.RepeatWrapping;
     const body = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: facadeTex, roughness: 0.9 }), spots.length);
     const roofGeo = new THREE.CylinderGeometry(0.5 * 0.72, 0.5 * 1.02, 1, 4, 1).rotateY(Math.PI / 4).scale(Math.SQRT2, 1, Math.SQRT2);
-    const roof = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ color: '#7d8794', roughness: 0.6, metalness: 0.35 }), spots.length);
+    const roof = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ color: '#4c4f55', roughness: 0.8, metalness: 0.15 }), spots.length);
     const o = new THREE.Object3D(); const col = new THREE.Color();
     spots.forEach((s, i) => {
       o.position.set(s.x, s.h / 2, s.z); o.rotation.set(0, 0, 0); o.scale.set(s.w, s.h, s.d); o.updateMatrix(); body.setMatrixAt(i, o.matrix);
@@ -126,7 +198,7 @@ export function Skyline() {
 
 // ---------- street furniture ----------
 
-const GREEN = new THREE.MeshStandardMaterial({ color: '#1e3a2c', metalness: 0.6, roughness: 0.45 });
+const IRON = new THREE.MeshStandardMaterial({ color: '#1d1f23', metalness: 0.6, roughness: 0.45 }); // cast iron, painted near-black
 
 function posterTexture() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128;
@@ -135,7 +207,7 @@ function posterTexture() {
   for (let i = 0; i < 8; i++) {
     g.fillStyle = cols[i]; g.fillRect(i * 64, 0, 62, 128);
     g.fillStyle = 'rgba(255,255,255,.85)'; g.font = 'italic 700 18px "Playfair Display", Georgia, serif';
-    g.fillText(['Opéra', 'Cinéma', 'Expo', 'Théâtre', 'Jazz', 'Ballet', 'Musée', 'Concert'][i], i * 64 + 4, 30);
+    g.fillText(['Opera', 'Cinema', 'Expo', 'Theatre', 'Jazz', 'Ballet', 'Museum', 'Concert'][i], i * 64 + 4, 30);
     g.fillRect(i * 64 + 6, 50, 50, 3); g.fillRect(i * 64 + 6, 60, 36, 3);
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t;
@@ -145,11 +217,11 @@ function MorrisColumn({ x, z }: { x: number; z: number }) {
   const posters = useMemo(posterTexture, []);
   return (
     <group position={[x, 0.28, z]}>
-      <mesh material={GREEN} position={[0, 0.25, 0]} castShadow><cylinderGeometry args={[0.72, 0.8, 0.5, 24]} /></mesh>
+      <mesh material={IRON} position={[0, 0.25, 0]} castShadow><cylinderGeometry args={[0.72, 0.8, 0.5, 24]} /></mesh>
       <mesh position={[0, 1.75, 0]} castShadow><cylinderGeometry args={[0.6, 0.6, 2.5, 32, 1, true]} /><meshStandardMaterial map={posters} roughness={0.8} /></mesh>
-      <mesh material={GREEN} position={[0, 3.1, 0]} castShadow><cylinderGeometry args={[0.7, 0.62, 0.22, 24]} /></mesh>
-      <mesh material={GREEN} position={[0, 3.45, 0]} castShadow><sphereGeometry args={[0.66, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
-      <mesh material={GREEN} position={[0, 4.2, 0]}><coneGeometry args={[0.12, 0.6, 12]} /></mesh>
+      <mesh material={IRON} position={[0, 3.1, 0]} castShadow><cylinderGeometry args={[0.7, 0.62, 0.22, 24]} /></mesh>
+      <mesh material={IRON} position={[0, 3.45, 0]} castShadow><sphereGeometry args={[0.66, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
+      <mesh material={IRON} position={[0, 4.2, 0]}><coneGeometry args={[0.12, 0.6, 12]} /></mesh>
     </group>
   );
 }
@@ -157,15 +229,15 @@ function MorrisColumn({ x, z }: { x: number; z: number }) {
 function WallaceFountain({ x, z }: { x: number; z: number }) {
   return (
     <group position={[x, 0.28, z]}>
-      <mesh material={GREEN} position={[0, 0.35, 0]} castShadow><cylinderGeometry args={[0.55, 0.65, 0.7, 8]} /></mesh>
+      <mesh material={IRON} position={[0, 0.35, 0]} castShadow><cylinderGeometry args={[0.55, 0.65, 0.7, 8]} /></mesh>
       {[0, 1, 2, 3].map(i => (
-        <mesh key={i} material={GREEN} position={[Math.cos(i * Math.PI / 2 + Math.PI / 4) * 0.32, 1.25, Math.sin(i * Math.PI / 2 + Math.PI / 4) * 0.32]} castShadow>
+        <mesh key={i} material={IRON} position={[Math.cos(i * Math.PI / 2 + Math.PI / 4) * 0.32, 1.25, Math.sin(i * Math.PI / 2 + Math.PI / 4) * 0.32]} castShadow>
           <cylinderGeometry args={[0.07, 0.09, 1.1, 8]} />
         </mesh>
       ))}
-      <mesh material={GREEN} position={[0, 1.9, 0]} castShadow><cylinderGeometry args={[0.5, 0.45, 0.18, 8]} /></mesh>
-      <mesh material={GREEN} position={[0, 2.2, 0]} castShadow><sphereGeometry args={[0.45, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
-      <mesh material={GREEN} position={[0, 2.75, 0]}><coneGeometry args={[0.07, 0.35, 8]} /></mesh>
+      <mesh material={IRON} position={[0, 1.9, 0]} castShadow><cylinderGeometry args={[0.5, 0.45, 0.18, 8]} /></mesh>
+      <mesh material={IRON} position={[0, 2.2, 0]} castShadow><sphereGeometry args={[0.45, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
+      <mesh material={IRON} position={[0, 2.75, 0]}><coneGeometry args={[0.07, 0.35, 8]} /></mesh>
     </group>
   );
 }
@@ -174,9 +246,9 @@ function metroSign() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 160;
   const g = c.getContext('2d')!;
   g.fillStyle = '#f3e3b0'; g.fillRect(0, 0, 1024, 160);
-  g.strokeStyle = '#1e3a2c'; g.lineWidth = 10; g.strokeRect(5, 5, 1014, 150);
-  g.fillStyle = '#1e3a2c'; g.font = 'italic 700 96px "Playfair Display", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('Métropolitain', 512, 84);
+  g.strokeStyle = '#1d1f23'; g.lineWidth = 10; g.strokeRect(5, 5, 1014, 150);
+  g.fillStyle = '#1d1f23'; g.font = 'italic 700 96px "Playfair Display", Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('Metro', 512, 84);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
@@ -190,14 +262,14 @@ function MetroEntrance({ x, z }: { x: number; z: number }) {
     <group position={[x, 0.28, z]}>
       {[-1, 1].map(s => (
         <group key={s} position={[s * 2.1, 0, 0]} scale={[-s, 1, 1]}>
-          <mesh material={GREEN} geometry={stem} castShadow />
+          <mesh material={IRON} geometry={stem} castShadow />
           <mesh position={[1.1, 3.4, 0]} rotation-z={0.4}><sphereGeometry args={[0.2, 16, 10]} /><meshStandardMaterial color="#ff8a3d" emissive="#ff6a1a" emissiveIntensity={2.5} toneMapped={false} /></mesh>
         </group>
       ))}
       <mesh position={[0, 2.85, 0]}><planeGeometry args={[3.2, 0.5]} /><meshStandardMaterial map={sign} side={THREE.DoubleSide} roughness={0.5} /></mesh>
       {/* railing around the stairwell */}
-      {[-1.9, 1.9].map(s => <mesh key={s} material={GREEN} position={[s, 0.55, -1.8]} castShadow><boxGeometry args={[0.06, 1.1, 3.6]} /></mesh>)}
-      <mesh material={GREEN} position={[0, 0.55, -3.6]} castShadow><boxGeometry args={[3.8, 1.1, 0.06]} /></mesh>
+      {[-1.9, 1.9].map(s => <mesh key={s} material={IRON} position={[s, 0.55, -1.8]} castShadow><boxGeometry args={[0.06, 1.1, 3.6]} /></mesh>)}
+      <mesh material={IRON} position={[0, 0.55, -3.6]} castShadow><boxGeometry args={[3.8, 1.1, 0.06]} /></mesh>
       <mesh position={[0, 0.01, -1.8]} rotation-x={-Math.PI / 2}><planeGeometry args={[3.7, 3.5]} /><meshStandardMaterial color="#2a2622" /></mesh>
     </group>
   );
@@ -237,7 +309,7 @@ export function StreetFurniture() {
     const p = f.o.clone().addScaledVector(f.t, 4.5).addScaledVector(f.n, 0.1); p.y = SLAB + GROUND_H + 2.6;
     return { p, rot: f.rot };
   }), []);
-  const metro = EXITS.find(e => e.name === 'Métro')!;
+  const metro = EXITS.find(e => e.name === 'Metro')!;
   const m = cellCenter(metro.r, metro.c);
   return (
     <group>
@@ -281,7 +353,7 @@ export function Streets() {
     // zebra crossings on every approach to every intersection
     for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
       const x = i * CELL, z = j * CELL;
-      if (Math.hypot(x - ARC.x, z - ARC.z) < ETOILE.walk + 2) continue;
+      if (Math.hypot(x - ARC.x, z - ARC.z) < ETOILE.walk + 12) continue; // the roundabout has its own crossings
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const cx = x + dx * 6.4, cz = z + dz * 6.4;
         for (let s = -3; s <= 3; s++) {
@@ -291,10 +363,7 @@ export function Streets() {
       }
       push(holes, x + 2.5, 0.021, z + 13, 0, 1, 1, 1);
     }
-    const make = (geo: THREE.BufferGeometry, mat: THREE.Material, arr: THREE.Matrix4[], shadow = true) => {
-      const m = new THREE.InstancedMesh(geo, mat, arr.length); arr.forEach((mx, i) => m.setMatrixAt(i, mx));
-      m.castShadow = shadow; m.receiveShadow = true; return m;
-    };
+    const make = (geo: THREE.BufferGeometry, mat: THREE.Material, arr: THREE.Matrix4[], shadow = true) => chunkedInstances(geo, mat, arr, { shadows: shadow });
     const stripeGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const holeGeo = new THREE.CircleGeometry(0.45, 20).rotateX(-Math.PI / 2);
     const postGeo = new THREE.CylinderGeometry(0.07, 0.09, 1.0, 10);
@@ -306,4 +375,47 @@ export function Streets() {
     ];
   }, [granite]);
   return <>{meshes.map((m, i) => <primitive key={i} object={m} />)}</>;
+}
+
+/** Lamp posts that actually light the Étoile at dusk, and the island's ring of bollards and chains. */
+export function EtoileDressing() {
+  const lights = useRef<THREE.PointLight[]>([]);
+  const lamps = useMemo(() => Array.from({ length: 6 }, (_, i) => {
+    const a = (i / 6) * Math.PI * 2 + 0.3, r = ETOILE.inner - 1.2;
+    return { x: ARC.x + Math.cos(a) * r, z: ARC.z + Math.sin(a) * r };
+  }), []);
+  useFrame(() => { for (const l of lights.current) if (l) l.intensity = 60 * ambience.dusk; });
+  const lit = new Set([2, 3]); // the two lamps framed by the title camera; the rest glow through bloom only
+  const chain = useMemo(() => {
+    const parts: THREE.BufferGeometry[] = []; const R = ETOILE.inner - 0.5, n = 40;
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+      const p0 = new THREE.Vector3(ARC.x + Math.cos(a0) * R, 0.95, ARC.z + Math.sin(a0) * R);
+      const p1 = new THREE.Vector3(ARC.x + Math.cos(a1) * R, 0.95, ARC.z + Math.sin(a1) * R);
+      const mid = p0.clone().lerp(p1, 0.5); mid.y -= 0.28;
+      parts.push(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(p0, mid, p1), 8, 0.025, 5));
+    }
+    return parts;
+  }, []);
+  const posts = useMemo(() => Array.from({ length: 40 }, (_, i) => {
+    const a = (i / 40) * Math.PI * 2, R = ETOILE.inner - 0.5;
+    return [ARC.x + Math.cos(a) * R, ARC.z + Math.sin(a) * R] as const;
+  }), []);
+  return (
+    <group>
+      {lamps.map((p, i) => (
+        <group key={i}>
+          <Lamp x={p.x} z={p.z} />
+          {lit.has(i) && <pointLight ref={el => { if (el) lights.current[i] = el; }} position={[p.x, 6, p.z]} color="#ffc27a" intensity={0} distance={26} decay={1.6} />}
+        </group>
+      ))}
+      {posts.map(([x, z], i) => (
+        <group key={i} position={[x, 0.24, z]}>
+          <mesh material={IRON} position={[0, 0.5, 0]}><cylinderGeometry args={[0.09, 0.12, 1.0, 10]} /></mesh>
+          <mesh material={IRON} position={[0, 1.05, 0]}><sphereGeometry args={[0.11, 10, 8]} /></mesh>
+        </group>
+      ))}
+      {chain.map((g, i) => <mesh key={i} geometry={g} material={IRON} />)}
+    </group>
+  );
 }

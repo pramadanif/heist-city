@@ -1,8 +1,10 @@
 // The Seine, stone quays, a bridge, roads and sidewalks with photoscanned PBR textures (Poly Haven, CC0).
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { RoundedBox, useTexture } from '@react-three/drei';
+import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
+import { useGame } from '../game/store';
+import { ambience } from '../game/ambience';
 import { BLOCK, CELL, N, PARKS, PLAZA, PROMENADE_X, QUAY_X, RIVER_W, SUN_DIR, W, cellCenter } from '../game/world';
 
 export const FOG_COLOR = '#cfdae6';
@@ -87,7 +89,7 @@ export function River() {
   );
 }
 
-/** Three-arch stone bridge carrying the Pont exit across the river. */
+/** Three-arch stone bridge carrying the Bridge exit across the river. */
 function Bridge() {
   const stone = usePbr('white_sandstone_blocks_02', [6, 1.5], { normalScale: 1.1 });
   const geo = useMemo(() => {
@@ -123,7 +125,9 @@ export function Ground() {
   // grey precast slabs about 1.1 m square, like the pavements along Paris boulevards
   const pav = usePbr('precast_stone_paving', [BLOCK / 2.2, BLOCK / 2.2], { normalScale: 1 });
   const prom = usePbr('precast_stone_paving', [8 / 2.2, (W + 600) / 2.2], { normalScale: 1 });
-  const grass = usePbr('coast_sand_01', [4, 4], { color: false });
+  // Paris squares: a lawn inside a pale gravel allée
+  const lawn = usePbr('leafy_grass', [(BLOCK - 9) / 3, (BLOCK - 9) / 3], { normalScale: 0.8 });
+  const gravel = usePbr('coast_sand_01', [(BLOCK - 2) / 4, (BLOCK - 2) / 4], { normalScale: 0.6 });
   const blocks = useMemo(() => {
     const out: { x: number; z: number; park: boolean }[] = [];
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!PLAZA.has(`${r}-${c}`)) out.push({ x: c * CELL + CELL / 2, z: r * CELL + CELL / 2, park: PARKS.has(`${r}-${c}`) });
@@ -175,15 +179,44 @@ export function Ground() {
             <meshStandardMaterial {...pav} color="#dcd8d2" />
           </mesh>
           {b.park && (
-            <RoundedBox args={[BLOCK - 4, 0.36, BLOCK - 4]} radius={0.3} smoothness={2} position={[0, 0.2, 0]} receiveShadow>
-              <meshStandardMaterial {...grass} color="#6fae58" roughness={1} />
-            </RoundedBox>
+            <>
+              <mesh position={[0, 0.3, 0]} receiveShadow>
+                <boxGeometry args={[BLOCK - 2, 0.04, BLOCK - 2]} />
+                <meshStandardMaterial {...gravel} color="#d8cdb8" />
+              </mesh>
+              <mesh position={[0, 0.34, 0]} receiveShadow>
+                <boxGeometry args={[BLOCK - 9, 0.08, BLOCK - 9]} />
+                <meshStandardMaterial {...lawn} color="#c9c2a8" />
+              </mesh>
+            </>
           )}
         </group>
       ))}
       <primitive object={dashes} />
+      <ParkHoops />
     </group>
   );
+}
+
+/** The knee-high iron hoops that edge every Paris lawn, one InstancedMesh for all squares. */
+function ParkHoops() {
+  const mesh = useMemo(() => {
+    const geo = new THREE.TorusGeometry(0.32, 0.018, 4, 10, Math.PI);
+    const spots: [number, number, number][] = [];
+    const half = (BLOCK - 9) / 2 + 0.15;
+    for (const key of PARKS) {
+      const [r, c] = key.split('-').map(Number); const p = cellCenter(r, c);
+      for (let t = -half; t < half; t += 0.6) {
+        spots.push([p.x + t + 0.3, p.z - half, 0], [p.x + t + 0.3, p.z + half, 0]);
+        spots.push([p.x - half, p.z + t + 0.3, Math.PI / 2], [p.x + half, p.z + t + 0.3, Math.PI / 2]);
+      }
+    }
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#1d1f23', metalness: 0.6, roughness: 0.45 }), spots.length);
+    const o = new THREE.Object3D();
+    spots.forEach(([x, z, ry], i) => { o.position.set(x, 0.3, z); o.rotation.set(0, ry, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+    return m;
+  }, []);
+  return <primitive object={mesh} />;
 }
 
 export function Lights({ quality }: { quality: 'low' | 'medium' | 'high' }) {
@@ -194,8 +227,17 @@ export function Lights({ quality }: { quality: 'low' | 'medium' | 'high' }) {
     l.shadow.mapSize.set(size, size); l.shadow.map?.dispose(); (l.shadow as { map: THREE.WebGLRenderTarget | null }).map = null;
   }, [size]);
   const target = useMemo(() => new THREE.Object3D(), []);
-  useFrame(({ camera }) => {
+  const hemi = useRef<THREE.HemisphereLight>(null);
+  const dayCol = useMemo(() => new THREE.Color('#fff2e2'), []), duskCol = useMemo(() => new THREE.Color('#8fa6d8'), []);
+  useFrame(({ camera, gl }) => {
     const l = light.current; if (!l) return;
+    // the overhead view barely moves, so its shadow map is drawn once instead of every frame
+    const top = useGame.getState().camMode === 'top';
+    if (top && gl.shadowMap.autoUpdate) { gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = true; }
+    else if (!top && !gl.shadowMap.autoUpdate) gl.shadowMap.autoUpdate = true;
+    const d = ambience.dusk;
+    l.intensity = THREE.MathUtils.lerp(2.9, 0.45, d); l.color.copy(dayCol).lerp(duskCol, d);
+    if (hemi.current) hemi.current.intensity = THREE.MathUtils.lerp(0.5, 0.18, d);
     // keep the shadow frustum centered on what the camera is looking at, snapped to avoid shimmer
     const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
     const p = camera.position.clone().addScaledVector(fwd, 35); p.y = 0;
@@ -206,7 +248,7 @@ export function Lights({ quality }: { quality: 'low' | 'medium' | 'high' }) {
   });
   return (
     <>
-      <hemisphereLight args={['#dfeaf7', '#8a7b6c', 0.5]} />
+      <hemisphereLight ref={hemi} args={['#dfeaf7', '#8a7b6c', 0.5]} />
       <directionalLight ref={light} target={target} color="#fff2e2" intensity={2.9} castShadow={quality !== 'low'}
         shadow-mapSize={[size, size]} shadow-bias={-0.0003} shadow-normalBias={0.03}
         shadow-camera-left={-80} shadow-camera-right={80} shadow-camera-top={80} shadow-camera-bottom={-80}

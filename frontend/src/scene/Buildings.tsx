@@ -2,11 +2,13 @@
 // wrought-iron balconies on the 2nd and top floors, slate mansard roofs with dormers and chimneys.
 // Every repeated detail is one InstancedMesh; bodies are individual rounded meshes.
 import { useMemo } from 'react';
-import { RoundedBox } from '@react-three/drei';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import { CITY, FLOOR_H, GROUND_H, MANSARD_H, SLAB, type BuildingSpec } from '../game/cityGen';
 import type { Side } from '../game/world';
 import { usePbr } from './Landscape';
+import { chunkedInstances } from './chunk';
 
 interface Facade { o: THREE.Vector3; n: THREE.Vector3; t: THREE.Vector3; width: number; rot: number }
 export function facade(b: BuildingSpec, side: Side): Facade {
@@ -31,12 +33,7 @@ function putAt(bt: Batch, x: number, y: number, z: number, ry: number, sx: numbe
   bt.m.push(tmpO.matrix.clone()); bt.c.push(new THREE.Color(color));
 }
 function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, bt: Batch, shadows = true) {
-  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, bt.m.length));
-  bt.m.forEach((m, i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, bt.c[i]); });
-  mesh.count = bt.m.length;
-  mesh.castShadow = shadows; mesh.receiveShadow = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  return mesh;
+  return chunkedInstances(geo, mat, bt.m, { colors: bt.c, shadows });
 }
 
 /** Wrought-iron railing drawn into an alpha texture: rails, balusters and scrolls. */
@@ -55,14 +52,14 @@ function railingTexture() {
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t;
 }
 
-const AWNINGS = ['#8c1c23', '#1f4d3a', '#1d2a44', '#6b1f2a', '#a8452a', '#3b3b3b'];
+const AWNINGS = ['#8c1c23', '#2a2d33', '#1d2a44', '#6b1f2a', '#a8452a', '#3b3b3b'];
 
 // Parisian shop fascias: name, panel paint, lettering colour
 const SHOPS = [
-  ['Boulangerie', '#6b1f2a', '#e8c983'], ['Pharmacie', '#f3efe6', '#1f6b3a'], ['Café de Flore', '#1f3b2d', '#e8c983'],
-  ['Librairie', '#1d2a44', '#efe6d2'], ['Fromagerie', '#7a5a1e', '#f6efe3'], ['Tabac', '#8c1c23', '#f6efe3'],
-  ['Pâtisserie', '#f1d9d2', '#6b1f2a'], ['Fleuriste', '#2b4a2f', '#f6efe3'], ['Bistrot', '#2b2b2b', '#e8c983'],
-  ['Cave à Vins', '#4a1f2a', '#e8c983'], ['Chocolatier', '#3b2418', '#e8c983'], ['Brasserie', '#1d2a44', '#e8c983'],
+  ['Bakery', '#6b1f2a', '#e8c983'], ['Pharmacy', '#f3efe6', '#8c1c23'], ['Corner Café', '#2a2d33', '#e8c983'],
+  ['Bookshop', '#1d2a44', '#efe6d2'], ['Cheese Shop', '#7a5a1e', '#f6efe3'], ['Newsagent', '#8c1c23', '#f6efe3'],
+  ['Pastry Shop', '#f1d9d2', '#6b1f2a'], ['Florist', '#6b4a2a', '#f6efe3'], ['Bistro', '#2b2b2b', '#e8c983'],
+  ['Wine Shop', '#4a1f2a', '#e8c983'], ['Chocolates', '#3b2418', '#e8c983'], ['Brasserie', '#1d2a44', '#e8c983'],
 ] as const;
 
 /** What you see through a shop window: warm light, shelves of goods, a counter and a few silhouettes. */
@@ -127,7 +124,7 @@ export function Buildings() {
           const continuous = fl === 1 || fl === b.floors - 1;
           for (const u of us) {
             put(surround, f, u, yc + 0.05, 0.0, 1.7, 2.75, 0.16, '#f6efe2');
-            put(rand() < 0.1 ? lit : glass, f, u, yc, 0.085, 1.18, 2.35, 1);
+            put(rand() < 0.32 ? lit : glass, f, u, yc, 0.085, 1.18, 2.35, 1); // a third of the flats are lit at blue hour
             put(surround, f, u, yc, 0.1, 0.06, 2.35, 0.04, '#e8dfd2');
             put(surround, f, u, yc + 0.55, 0.1, 1.18, 0.05, 0.04, '#e8dfd2');
             if (fl === 1) put(ledge, f, u, yc + 1.55, 0.2, 2.0, 0.2, 0.42, '#f3ebde'); // pediment on the étage noble
@@ -200,7 +197,7 @@ export function Buildings() {
         return instanced(plane, new THREE.MeshStandardMaterial({ map: interior, emissiveMap: interior, emissive: '#ffffff', emissiveIntensity: 0.55, color: '#9a8f86', metalness: 0.1, roughness: 0.12, envMapIntensity: 0.5 }), shop, false);
       })(),
       ...SHOPS.map(([name, bg, fg], i) => instanced(plane, new THREE.MeshStandardMaterial({ map: signTexture(name, bg, fg), roughness: 0.5 }), signs[i], false)),
-      instanced(box, new THREE.MeshStandardMaterial({ color: '#2fd36b', emissive: '#19c457', emissiveIntensity: 2.5, toneMapped: false }), crossGlow, false),
+      instanced(box, new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 2.5, toneMapped: false }), crossGlow, false),
       instanced(box, new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 }), shopFrame),
       instanced(awningGeo, new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }), awning),
       instanced(box, new THREE.MeshStandardMaterial({ roughness: 0.8 }), dormer),
@@ -217,27 +214,34 @@ export function Buildings() {
     const zincMat = new THREE.MeshStandardMaterial({ color: '#8a929c', metalness: 0.7, roughness: 0.4 });
     const corniceMat = mat('cornice', { ...stone, color: '#f7efe3' });
 
-    const bodies = CITY.map((b, i) => {
+    // Building bodies merged per material: a handful of draw calls for the whole district instead of ~6 per building.
+    // Merged per material *and* per 60 m area, so the camera can still cull whole areas it cannot see.
+    const groups = new Map<string, { m: THREE.Material; list: THREE.BufferGeometry[] }>();
+    const add = (m: THREE.Material, g: THREE.BufferGeometry, x: number, y: number, z: number, ry = 0) => {
+      if (ry) g.rotateY(ry);
+      g.translate(x, y, z);
+      // mergeGeometries needs every part indexed
+      if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, k) => k));
+      const key = `${m.uuid}:${Math.floor(x / 60)}:${Math.floor(z / 60)}`;
+      let e = groups.get(key); if (!e) { e = { m, list: [] }; groups.set(key, e); } e.list.push(g);
+    };
+    const s2 = Math.SQRT2;
+    for (const b of CITY) {
       const body = mat('s' + b.stone, { ...stone, color: b.stone });
       const base = mat('b' + b.stone, { ...stoneBase, color: new THREE.Color(b.stone).multiplyScalar(0.9).getStyle() });
       const yTop = SLAB + b.h;
-      const s2 = Math.SQRT2;
-      return (
-        <group key={i}>
-          <RoundedBox args={[b.w, b.h, b.d]} radius={0.7} smoothness={4} position={[b.x, SLAB + b.h / 2, b.z]} material={body} castShadow receiveShadow />
-          <RoundedBox args={[b.w + 0.2, GROUND_H, b.d + 0.2]} radius={0.75} smoothness={4} position={[b.x, SLAB + GROUND_H / 2, b.z]} material={base} receiveShadow />
-          <RoundedBox args={[b.w + 0.6, 0.42, b.d + 0.6]} radius={0.2} smoothness={3} position={[b.x, SLAB + GROUND_H + 0.05, b.z]} material={corniceMat} castShadow receiveShadow />
-          <RoundedBox args={[b.w + 1.2, 0.7, b.d + 1.2]} radius={0.3} smoothness={3} position={[b.x, yTop + 0.3, b.z]} material={corniceMat} castShadow receiveShadow />
-          {/* mansard: a square frustum scaled to the footprint */}
-          <mesh position={[b.x, yTop + 0.65 + MANSARD_H / 2, b.z]} rotation-y={Math.PI / 4} scale={[1, 1, 1]} material={roofMat} castShadow receiveShadow>
-            <cylinderGeometry args={[(Math.min(b.w, b.d) - 5.5) / s2, (Math.min(b.w, b.d) + 0.6) / s2, MANSARD_H, 4, 1]} />
-          </mesh>
-          <mesh position={[b.x, yTop + 0.65 + MANSARD_H + 0.12, b.z]} material={zincMat} castShadow receiveShadow>
-            <boxGeometry args={[b.w - 5.7, 0.24, b.d - 5.7]} />
-          </mesh>
-          {b.far && <mesh position={[b.x, SLAB + 0.1, b.z]}><boxGeometry args={[b.w, 0.2, b.d]} /><meshStandardMaterial color="#8d8686" /></mesh>}
-        </group>
-      );
+      add(body, new RoundedBoxGeometry(b.w, b.h, b.d, 3, 0.7), b.x, SLAB + b.h / 2, b.z);
+      add(base, new RoundedBoxGeometry(b.w + 0.2, GROUND_H, b.d + 0.2, 3, 0.75), b.x, SLAB + GROUND_H / 2, b.z);
+      add(corniceMat, new RoundedBoxGeometry(b.w + 0.6, 0.42, b.d + 0.6, 2, 0.2), b.x, SLAB + GROUND_H + 0.05, b.z);
+      add(corniceMat, new RoundedBoxGeometry(b.w + 1.2, 0.7, b.d + 1.2, 2, 0.3), b.x, yTop + 0.3, b.z);
+      // mansard: a square frustum scaled to the footprint, with a zinc cap
+      add(roofMat, new THREE.CylinderGeometry((Math.min(b.w, b.d) - 5.5) / s2, (Math.min(b.w, b.d) + 0.6) / s2, MANSARD_H, 4, 1), b.x, yTop + 0.65 + MANSARD_H / 2, b.z, Math.PI / 4);
+      add(zincMat, new THREE.BoxGeometry(b.w - 5.7, 0.24, b.d - 5.7), b.x, yTop + 0.65 + MANSARD_H + 0.12, b.z);
+    }
+    const bodies = [...groups.values()].map(({ m, list }, i) => {
+      const merged = mergeGeometries(list.map(g => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k); return g; }))!;
+      list.forEach(g => g.dispose());
+      return <mesh key={i} geometry={merged} material={m} castShadow receiveShadow />;
     });
     return { meshes, bodies };
   }, [stone, stoneBase, slate]);

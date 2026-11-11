@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { VAULTS } from '../game/world';
 import { CITY, GROUND_H, MANSARD_H, SLAB } from '../game/cityGen';
 import { facade } from './Buildings';
+import { useGame } from '../game/store';
+import { possibleVaults } from '../game/clues';
 
 const canvasTex = (w: number, h: number, paint: (g: CanvasRenderingContext2D) => void) => {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -120,6 +122,10 @@ export function VaultLandmarks() {
   const m = useMaterials();
   const wash = useMemo(washTexture, []);
   const spinners = useRef<(THREE.Group | null)[]>([]);
+  const holders = useRef<(THREE.Group | null)[]>([]);
+  const washes = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
+  // 0 = still a suspect, 1 = ruled out by the player's clues (eased, so icons settle rather than snap)
+  const out = useRef(VAULTS.map(() => 0));
   const spots = useMemo(() => VAULTS.map((v, i) => {
     const b = CITY.find(x => x.vault === i)!;
     const f = facade(b, v.front);
@@ -127,22 +133,32 @@ export function VaultLandmarks() {
     const washAt = f.o.clone().addScaledVector(f.n, 0.35).setY(SLAB + GROUND_H + 4);
     return { v, x: b.x, z: b.z, roof, f, washAt };
   }), []);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    spinners.current.forEach((s, i) => { if (!s) return; s.rotation.y = t * 0.5 + i; s.position.y = Math.sin(t * 1.2 + i) * 0.25; });
+  useFrame(({ clock }, dt) => {
+    const t = clock.elapsedTime, g = useGame.getState();
+    // the city answers the clues: a ruled-out target's icon sinks, shrinks and stops; the last suspect pulses
+    const possible = g.phase === 'explore' ? possibleVaults(g.pings, g.intel) : VAULTS.map(() => true);
+    const left = possible.filter(Boolean).length;
+    spinners.current.forEach((s, i) => {
+      const k = (out.current[i] += ((possible[i] ? 0 : 1) - out.current[i]) * Math.min(1, dt * 3));
+      const last = left === 1 && possible[i];
+      if (s) { s.rotation.y += dt * 0.5 * (1 - k) * (last ? 2.2 : 1); s.position.y = Math.sin(t * 1.2 + i) * 0.25 * (1 - k); }
+      const h = holders.current[i];
+      if (h) { const pulse = last ? 1 + Math.sin(t * 4) * 0.12 : 1; h.scale.setScalar(2.1 * (1 - 0.55 * k) * pulse); h.position.y = spots[i].roof + 7.5 - 4 * k; }
+      const w = washes.current[i]; if (w) w.opacity = 0.5 * (1 - 0.85 * k);
+    });
   });
   return (
     <>
       {spots.map((s, i) => (
         <group key={s.v.short}>
-          <group position={[s.x, s.roof + 7.5, s.z]} scale={2.1}>
+          <group ref={el => { holders.current[i] = el; }} position={[s.x, s.roof + 7.5, s.z]} scale={2.1}>
             <group ref={el => { spinners.current[i] = el; }}><Icon kind={s.v.short} m={m} /></group>
             {/* plinth on the roof */}
             <mesh material={m.dark} position={[0, -3.3, 0]}><cylinderGeometry args={[1.2, 1.5, 0.6, 24]} /></mesh>
           </group>
           <mesh position={s.washAt} rotation-y={s.f.rot}>
             <planeGeometry args={[s.f.width - 1.5, 8]} />
-            <meshBasicMaterial map={wash} color={new THREE.Color(s.v.neon).multiplyScalar(1.2)} transparent opacity={0.5} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial ref={el => { washes.current[i] = el; }} map={wash} color={new THREE.Color(s.v.neon).multiplyScalar(1.2)} transparent opacity={0.5} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
           </mesh>
         </group>
       ))}

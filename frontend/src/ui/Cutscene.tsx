@@ -58,3 +58,11 @@ export function CutsceneOverlay() {
     </div>
   );
 }
+
+/** During the getaway cinematics and the reveal: skip straight to the result. */
+export function SkipReveal() {
+  const show = useGame(s => s.phase === 'reveal');
+  const skip = useGame(s => s.skipReveal);
+  if (!show) return null;
+  return <button className="skip-reveal" onClick={skip}>Skip to result <kbd>Enter</kbd></button>;
+}

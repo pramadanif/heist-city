@@ -135,6 +135,11 @@ export function RevealFx() {
   useEffect(() => { rt.revealT = 0; fired.current.clear(); }, [revealed]);
 
   useFrame((_, dt) => {
+    // skipped (Enter during the cinematics): jump to the finished picture without replaying every cue at once
+    if (useGame.getState().phase === 'done' && !fired.current.has('done')) {
+      ['chase', 'outcome', 'done', ...revealed.roadblocks.map((_, j) => 'rb' + j)].forEach(k => fired.current.add(k));
+      rt.revealT = Math.max(rt.revealT, end + REVEAL.tail);
+    }
     rt.revealT += Math.min(dt, 0.05);
     const T = rt.revealT;
     if (Math.floor(T * 20) !== Math.floor((T - dt) * 20)) setT(T);

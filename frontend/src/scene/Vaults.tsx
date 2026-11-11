@@ -108,7 +108,8 @@ function VaultFront({ vi }: { vi: number }) {
       return;
     }
     if (T >= tShatter && !st.shattered) {
-      st.shattered = true; st.at = T; lock.visible = false; sfx.shatter();
+      st.shattered = true; st.at = T; lock.visible = false;
+      if (useGame.getState().phase === 'reveal') sfx.shatter(); // silent when the reveal was skipped
       const rev = useGame.getState().revealed;
       if (beamRef.current) beamRef.current.visible = rev?.gold === vi;
     }

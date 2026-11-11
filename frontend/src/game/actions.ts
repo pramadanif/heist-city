@@ -19,6 +19,11 @@ export function doAction(code: string) {
   // skip the briefing (ignoring the very keypress that pressed Play)
   if (g.camMode === 'prologue') { if ((code === 'Enter' || code === 'Space' || code === 'Escape') && prologue.t > 0.8) void g.endPrologue(); return; }
   if (g.phoneOpen) { if (code === 'Escape' || code === 'Enter' || code === 'Backspace' || code === 'KeyP') g.closePhone(); return; }
+  // the getaway cinematics can be skipped straight to the result
+  if (g.phase === 'reveal') { if (code === 'Enter' || code === 'Escape' || code === 'Space') g.skipReveal(); return; }
+  // on the result screen, R (or Enter) plays again
+  if (g.resultOpen) { if (code === 'KeyR' || code === 'Enter') g.playAgain(); return; }
+  if (g.casebookOpen) { if (code === 'KeyC' || code === 'Escape' || code === 'Enter') g.set({ casebookOpen: false }); return; }
   if (code === 'Escape') { g.closeOverlays(); return; }
   if (g.mapOpen) { if (code === 'KeyM' || code === 'Tab' || code === 'Escape' || code === 'Enter') g.closeMap(); return; }
   if (g.phase !== 'explore' || g.planOpen || g.dialog) return;
@@ -28,6 +33,7 @@ export function doAction(code: string) {
     case 'KeyF': toggleCar(); break;
     case 'KeyM': case 'Tab': g.openMap(); break;
     case 'KeyP': g.openPhone(); break;
+    case 'KeyC': g.set({ casebookOpen: true }); break;
   }
 }
 

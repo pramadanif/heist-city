@@ -8,6 +8,7 @@ import { short } from '../web3/heistClient';
 import { Minimap } from './Minimap';
 import { ObjectiveBanner } from './Objective';
 import { Speedometer } from './Speedometer';
+import { ScanRadar } from './ScanRadar';
 import { LockIcon, RadarIcon, SirenIcon } from './icons';
 
 /** What the colours on the radar mean: scan results, then the map symbols. */
@@ -116,6 +117,7 @@ export function Hud() {
   return (
     <div className="hud">
       <ObjectiveBanner />
+      <ScanRadar />
       <Speedometer />
       <div className="hud-tr">
         <Clock />
@@ -140,7 +142,7 @@ export function Hud() {
       <div className="hud-bl">
         <div className="radar-row"><Minimap /><MapKey /></div>
         <div className="intel-line"><LockIcon /> Intel: {tips} encrypted tip{tips === 1 ? '' : 's'}</div>
-        <div className="hud-hints"><span><kbd>Q</kbd> scan</span><span><kbd>E</kbd> talk</span><span><kbd>F</kbd> car</span><span><kbd>M</kbd> map</span><span><kbd>P</kbd> phone</span><span><kbd>Click</kbd> look</span></div>
+        <div className="hud-hints"><span><kbd>Q</kbd> scan</span><span><kbd>E</kbd> talk</span><span><kbd>F</kbd> car</span><span><kbd>C</kbd> casebook</span><span><kbd>M</kbd> map</span><span><kbd>P</kbd> phone</span><span><kbd>Click</kbd> look</span></div>
       </div>
 
       <aside className="intel panel">

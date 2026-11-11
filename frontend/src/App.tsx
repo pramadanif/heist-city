@@ -1,6 +1,7 @@
 import { LoadingScreen } from './ui/Loading';
 import { Phone } from './ui/Phone';
-import { CutsceneOverlay } from './ui/Cutscene';
+import { CutsceneOverlay, SkipReveal } from './ui/Cutscene';
+import { Casebook } from './ui/Casebook';
 import { CityMap } from './ui/CityMap';
 import { PrologueOverlay } from './ui/PrologueOverlay';
 import { TutorialCoach } from './ui/Tutorial';
@@ -18,6 +19,8 @@ export default function App() {
       <PlanBoard />
       <InformantDialog />
       <ResultPanel />
+      <Casebook />
+      <SkipReveal />
       <Phone />
       <CutsceneOverlay />
       <CityMap />

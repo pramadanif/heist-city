@@ -6,6 +6,7 @@ import { EXITS, VAULTS, cellOf, cname, exitAt, vaultAt } from '../game/world';
 import { short } from '../web3/heistClient';
 import { sfx } from '../game/sfx';
 import { LockIcon } from './icons';
+import { FAST_LEFT, bestScore, recordScore, scoreRound } from '../game/clues';
 
 type Page = 'main' | 'how' | 'settings' | 'credits';
 interface Item { label: string; action?: () => void; locked?: boolean; value?: string }
@@ -98,11 +99,25 @@ export function StartScreen() {
   );
 }
 
+/** Text that types itself out, the way the informant says it. */
+function Typed({ text, cps = 48 }: { text: string; cps?: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    setN(0);
+    const t0 = performance.now(); let raf = 0;
+    const step = () => { const k = Math.min(text.length, Math.floor(((performance.now() - t0) / 1000) * cps)); setN(k); if (k < text.length) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [text, cps]);
+  return <>{text.slice(0, n)}<span className="typed-rest" aria-hidden>{text.slice(n)}</span></>;
+}
+
 export function InformantDialog() {
   const id = useGame(s => s.dialog);
   const asked = useGame(s => s.askedInformants);
   const cash = useGame(s => s.cash);
   const ask = useGame(s => s.ask);
+  const news = useGame(s => s.lastClue);
   const set = useGame(s => s.set);
   const [exit, setExit] = useState<number | null>(null);
   const [answer, setAnswer] = useState<{ id: string; value: boolean } | null>(null);
@@ -133,13 +148,27 @@ export function InformantDialog() {
             <div className="avatar" style={{ background: inf.color }}>{inf.initial}</div>
             <div><h3 id="npc-name">{inf.name}</h3><p>{inf.role}</p></div>
           </div>
-          <p className="quote">{inf.line}</p>
+          <p className="quote"><Typed text={inf.line} /></p>
           <div className="question"><small>YOUR QUESTION · THE ANSWER COMES BACK AS AN ENCRYPTED ebool</small>{inf.question}</div>
           {inf.needsExit && !already && (
             <div className="row">{EXITS.map((e, i) => <button key={e.name} className={`btn ${exit === i ? 'primary' : ''}`} onClick={() => setExit(i)}>{e.name}</button>)}</div>
           )}
           {shown !== null && (
-            <div className="answer"><span className={`val ${shown ? 'YES' : 'NO'}`}>{shown ? 'YES' : 'NO'}</span><p>{answerText}</p></div>
+            <div className="answer stamped">
+              <span className={`val ${shown ? 'YES' : 'NO'}`}>{shown ? 'YES' : 'NO'}</span>
+              <div>
+                <p><Typed text={answerText} /></p>
+                {news && news.kind === 'tip' && (
+                  // what the tip changed: suspects crossed off, or streets marked on your map
+                  <em className="answer-effect">
+                    {inf.id === 'bartender'
+                      ? (news.ruledOut ? `Ruled out ${news.ruledOut} target${news.ruledOut === 1 ? '' : 's'} · ${news.left} of 8 left` : `No target ruled out · ${news.left} of 8 left`)
+                      : `${news.risky ? `${news.risky} street block${news.risky === 1 ? '' : 's'} marked risky` : 'No new risky streets'}${news.clear ? ` · ${news.clear} marked clear` : ''} on your map`}
+                  </em>
+                )}
+                <small className="answer-note">Decrypted for you alone · see it in your casebook (C)</small>
+              </div>
+            </div>
           )}
           <div className="row">
             <button className="btn primary" disabled={already || noBudget || pending || (inf.needsExit && exit === null)} onClick={onAsk}>
@@ -242,16 +271,38 @@ All 9 values are encrypted in this tab before they leave it.`}</pre>
   );
 }
 
+/** A number that counts up from zero, for the score. */
+function CountUp({ to, ms = 1400 }: { to: number; ms?: number }) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    const t0 = performance.now(); let raf = 0;
+    const step = () => { const k = Math.min(1, (performance.now() - t0) / ms), e = 1 - (1 - k) ** 3; setV(Math.round(to * e)); if (k < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [to, ms]);
+  return <>€{v.toLocaleString('en-US')}</>;
+}
+
 export function ResultPanel() {
   const g = useGame();
   const [verify, setVerify] = useState(false);
+  const [record, setRecord] = useState<{ best: number; isNew: boolean } | null>(null);
   const rv = g.revealed;
-  if (!g.resultOpen || !rv) return null;
+  const score = rv ? scoreRound(rv.outcome, g.tutorial ? 0 : g.timeAtCommit, g.cash) : null;
+  // the personal best is checked once per round, when the result first opens
+  useEffect(() => {
+    if (!g.resultOpen || !score || g.tutorial) { setRecord(null); return; }
+    const prev = bestScore(), isNew = recordScore(score.total);
+    setRecord({ best: isNew ? score.total : prev, isNew });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [g.resultOpen, rv]);
+  if (!g.resultOpen || !rv || !score) return null;
   const gv = VAULTS[rv.gold], tv = VAULTS[rv.target];
   const caughtCell = rv.caughtAt >= 0 ? rv.route[rv.caughtAt] : null;
   const last = rv.route.length ? cellOf(rv.route[rv.route.length - 1]) : null;
   const ex = last ? EXITS[exitAt(last.r, last.c)] : null;
-  const secs = Math.round((performance.now() - g.startedAt) / 1000);
+  // time on the round's clock up to the commit (the cinematics don't count); the tutorial has no clock
+  const secs = g.tutorial ? Math.round((performance.now() - g.startedAt) / 1000) : Math.round(300 - g.timeAtCommit);
   const T = {
     escape: ['Clean getaway', `You cracked ${tv.name} and slipped out by the ${ex?.name}. The cop never saw your route, and you never saw their roadblocks.`],
     busted: [`Busted at ${caughtCell !== null ? cname(cellOf(caughtCell).r, cellOf(caughtCell).c) : ''}`, `Your route ran into a roadblock that was sealed before you started. ${rv.target === rv.gold ? 'You had the right target, too.' : `The gold was in ${gv.name} anyway.`}`],
@@ -260,9 +311,28 @@ export function ResultPanel() {
   return (
     <div className="overlay">
       <div className="sheet result" role="dialog">
-        <div className={`res-hero ${rv.outcome}`}><h2>{T[0]}</h2><p>{T[1]}</p></div>
+        <div className={`res-hero ${rv.outcome}`}>
+          <div className="res-stars" aria-label={`${score.stars} of 3 stars`}>
+            {[0, 1, 2].map(i => <span key={i} className={i < score.stars ? 'on' : ''} style={{ animationDelay: `${0.25 + i * 0.28}s` }}>★</span>)}
+          </div>
+          <small className="res-rank">{score.rank}</small>
+          <h2>{T[0]}</h2><p>{T[1]}</p>
+        </div>
+        <div className="res-score">
+          <div className="res-total"><small>Score</small><b><CountUp to={score.total} /></b>
+            {record && <em className={record.isNew ? 'new' : ''}>{record.isNew ? 'New personal best' : `Best: €${record.best.toLocaleString('en-US')}`}</em>}
+          </div>
+          <ul className="res-parts">
+            {score.parts.map(p => <li key={p.label} className={p.value ? '' : 'zero'}><span>{p.label}</span><b>€{p.value.toLocaleString('en-US')}</b></li>)}
+          </ul>
+          <ul className="res-goals">
+            <li className={rv.outcome !== 'busted' ? 'ok' : ''}>Get out without being caught</li>
+            <li className={rv.outcome === 'escape' ? 'ok' : ''}>Take the target that holds the gold</li>
+            <li className={rv.outcome === 'escape' && g.timeAtCommit >= FAST_LEFT ? 'ok' : ''}>Do it inside three minutes</li>
+          </ul>
+        </div>
         <div className="res-stats">
-          {[[rv.outcome === 'escape' ? '€1.2M' : '€0', 'Loot'], [`${g.pings.length}/3`, 'Pings used'], [`${g.askedInformants.length}/2`, 'Informants'], [`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, 'Round time']]
+          {[[`${g.pings.length}/3`, 'Scans used'], [`${g.askedInformants.length}/2`, 'Informants'], [`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, 'Round time'], [`€${g.cash.toLocaleString('en-US')}`, 'Cash kept']]
             .map(([b, s]) => <div key={s}><b>{b}</b><small>{s}</small></div>)}
         </div>
         {verify && (
@@ -287,7 +357,7 @@ export function ResultPanel() {
         )}
         <div className="res-actions">
           <button className="btn" onClick={() => setVerify(v => !v)}>{verify ? 'Hide verification' : 'Verify this round'}</button>
-          <button className="btn primary" onClick={() => { setVerify(false); g.playAgain(); }}>Play again</button>
+          <button className="btn primary big" onClick={() => { setVerify(false); g.playAgain(); }}>Play again <kbd>R</kbd></button>
         </div>
       </div>
     </div>

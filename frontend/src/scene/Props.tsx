@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { ARC, CELL, INFORMANTS, N, PARKS, PROMENADE_X, VAULTS, W, cellCenter } from '../game/world';
+import { ARC, CELL, INFORMANTS, N, PARKS, PROMENADE_X, VAULTS, W, cellCenter, EXITS, exitAvenue, RING_ROAD_X, TUNNEL_Z } from '../game/world';
 import { vaultDoor } from '../game/objective';
 import { useAsset } from './assets';
 import { chunkedInstances } from './chunk';
@@ -21,7 +21,8 @@ function treeSpots(): Spot[] {
   // the avenue's riverside alley of plane trees
   for (let z = -60; z < W + 60; z += 13) add(PROMENADE_X - 1.5 + (rand() - 0.5) * 0.6, z);
   // and the narrower east pavement
-  for (let z = -60; z < W + 60; z += 15) if (Math.abs(((z % CELL) + CELL) % CELL - CELL / 2) < 9) out.push({ x: 4.6, z, s: 0.42, r: rand() * 6 });
+  // (only where that pavement exists, inside the quarter; beyond it the avenue is bare asphalt)
+  for (let z = 0; z < W; z += 15) if (Math.abs(((z % CELL) + CELL) % CELL - CELL / 2) < 9) out.push({ x: 4.6, z, s: 0.42, r: rand() * 6 });
   // small squares
   for (const key of PARKS) {
     const [r, c] = key.split('-').map(Number); const p = cellCenter(r, c);
@@ -30,6 +31,15 @@ function treeSpots(): Spot[] {
   // a few trees along the cross streets
   // on the pavement beside the carriageway (the street centre line is at c * CELL, its kerb 4 m out)
   for (let c = 2; c < N; c += 2) for (let r = 1; r < N; r += 3) add(c * CELL + 5.1, r * CELL + 15);
+  // plane trees along the boulevards leaving the quarter (not under the sign gantry, the ring road or into the tunnel)
+  for (const e of EXITS) {
+    const av = exitAvenue(e), nx = av.dz, nz = -av.dx;
+    for (const side of e.side === 'N' ? [-1] : [-1, 1]) for (let s = 14; s < av.length; s += 12) {
+      const x = av.x + av.dx * s + nx * side * 9.2, z = av.z + av.dz * s + nz * side * 9.2;
+      if (Math.abs(s - av.sign) < 4 || Math.abs(x - RING_ROAD_X) < 14 || (e.side === 'S' && (z > TUNNEL_Z - 4 || (side > 0 && z > TUNNEL_Z - 18)))) continue;
+      add(x, z);
+    }
+  }
   // nothing grows on the Étoile roundabout, or in front of a vault door
   const doors = VAULTS.map(vaultDoor);
   return out.filter(t => Math.hypot(t.x - ARC.x, t.z - ARC.z) > 38 && doors.every(d => Math.hypot(t.x - d.x, t.z - d.z) > 6));

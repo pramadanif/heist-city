@@ -5,7 +5,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { ARC, CELL, EIFFEL, EXITS, MONUMENTS, N, PLAZA, PROMENADE_X, QUAY_X, RIVER_W, VAULTS, W, cellCenter } from '../game/world';
+import { ARC, CELL, EIFFEL, EXITS, MONUMENTS, N, PLAZA, PROMENADE_X, QUAY_X, RIVER_W, VAULTS, W, cellCenter, RING_ROAD_X } from '../game/world';
 import { CITY, GROUND_H, SLAB } from '../game/cityGen';
 import { usePbr } from './Landscape';
 import { chunkedInstances } from './chunk';
@@ -25,18 +25,18 @@ export function Etoile() {
     const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 2.4), new THREE.MeshStandardMaterial({ color: '#efe8dc', roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }), 400);
     const o = new THREE.Object3D(); let i = 0;
     for (const r of [ETOILE.inner + 4.7, ETOILE.inner + 9.4]) for (let a = 0; a < Math.PI * 2; a += 4.5 / r) {
-      o.position.set(ARC.x + Math.cos(a) * r, 0.04, ARC.z + Math.sin(a) * r);
+      o.position.set(ARC.x + Math.cos(a) * r, 0.055, ARC.z + Math.sin(a) * r);
       o.rotation.set(-Math.PI / 2, 0, -a); o.updateMatrix(); m.setMatrixAt(i++, o.matrix);
     }
     m.count = i; return m;
   }, []);
   return (
     <group>
-      <mesh rotation-x={-Math.PI / 2} position={[ARC.x, 0.02, ARC.z]} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[ARC.x, 0.03, ARC.z]} receiveShadow>
         <ringGeometry args={[ETOILE.outer, ETOILE.walk, 96]} />
         <meshStandardMaterial {...pave} color="#e8ddd2" />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[ARC.x, 0.025, ARC.z]} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[ARC.x, 0.04, ARC.z]} receiveShadow>
         <ringGeometry args={[ETOILE.inner, ETOILE.outer, 96]} />
         <meshStandardMaterial {...asphalt} color="#dedae2" />
       </mesh>
@@ -111,24 +111,24 @@ export function ChampDeMars() {
   return (
     <group>
       {/* pale gravel over the whole park, a stone esplanade under the tower */}
-      <mesh rotation-x={-Math.PI / 2} position={[(E.x - 650 + QUAY_X - RIVER_W - 12) / 2, 0.02, E.z]} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[(E.x - 650 + QUAY_X - RIVER_W - 12) / 2, 0.07, E.z]} receiveShadow>
         <planeGeometry args={[QUAY_X - RIVER_W - 12 - (E.x - 650), 150]} />
         <meshStandardMaterial {...gravel} color="#d8cdb6" roughness={1} />
       </mesh>
       {/* stone-paved esplanade under the tower, with a lawn bed in each quarter between the legs */}
-      <mesh rotation-x={-Math.PI / 2} position={[E.x, 0.04, E.z]} receiveShadow>
+      <mesh rotation-x={-Math.PI / 2} position={[E.x, 0.16, E.z]} receiveShadow>
         <planeGeometry args={[124, 124]} />
         <meshStandardMaterial {...paving} color="#cfc8ba" />
       </mesh>
       {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => (
-        <mesh key={`${sx}${sz}`} position={[E.x + sx * 46, 0.14, E.z + sz * 46]} receiveShadow>
+        <mesh key={`${sx}${sz}`} position={[E.x + sx * 46, 0.27, E.z + sz * 46]} receiveShadow>
           <boxGeometry args={[26, 0.2, 26]} />
           <meshStandardMaterial {...lawnSmall} color="#c9c2a8" />
         </mesh>
       ))}
       {/* warm floodlight pools at the four feet */}
       {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => (
-        <mesh key={`g${sx}${sz}`} rotation-x={-Math.PI / 2} position={[E.x + sx * 22, 0.06, E.z + sz * 22]}>
+        <mesh key={`g${sx}${sz}`} rotation-x={-Math.PI / 2} position={[E.x + sx * 22, 0.22, E.z + sz * 22]}>
           <circleGeometry args={[14, 32]} />
           <meshBasicMaterial map={pool} color={new THREE.Color(1.4, 0.9, 0.45)} transparent opacity={0.55} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
         </mesh>
@@ -167,16 +167,24 @@ export function Skyline() {
   const { bodies, roofs } = useMemo(() => {
     let seed = 9; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const spots: { x: number; z: number; w: number; d: number; h: number }[] = [];
-    const busy = (x: number, z: number, r: number) =>
-      (x > -36 && x < W + 6 && z > -40 && z < W + 10) ||                       // the playable quarter and its west row
-      (Math.abs(x) < 10 + r) ||                                                 // the main avenue runs on north and south
-      (x > EIFFEL.x - 660 && x < EIFFEL.x + 130 && z > EIFFEL.z - 92 && z < EIFFEL.z + 92) ||   // Champ de Mars, lined by blocks either side
-      (x < QUAY_X + 4 && x > QUAY_X - RIVER_W - 36) ||                         // the Seine and its far quay row
-      MONUMENTS.some(m => Math.abs(x - m.x) < 100 + r && Math.abs(z - m.z) < 110 + r); // room around each monument
+    // keep-clear zones as [minX, maxX, minZ, maxZ]: the quarter with its outer streets and pavements, the avenue,
+    // the Ring Road exit, the Champ de Mars and the Seine. A block may not overlap any of them.
+    const clear: [number, number, number, number][] = [
+      [-36, W + 14, -44, W + 14],
+      [-12, 12, -2000, 2000],
+      [W, 2000, CELL * 3 - 12, CELL * 3 + 12],
+      [CELL * 2 - 12, CELL * 2 + 12, W, 2000],                    // the street out to the Metro exit
+      [RING_ROAD_X - 16, RING_ROAD_X + 16, -2000, 2000],         // the elevated ring road
+      [EIFFEL.x - 660, EIFFEL.x + 130, EIFFEL.z - 92, EIFFEL.z + 92],
+      [QUAY_X - RIVER_W - 36, QUAY_X + 4, -2000, 2000],
+      ...MONUMENTS.map(m => [m.x - 116, m.x + 116, m.z - 126, m.z + 126] as [number, number, number, number]),
+    ];
+    const busy = (x: number, z: number, w: number, d: number) =>
+      clear.some(([x0, x1, z0, z1]) => x + w / 2 > x0 && x - w / 2 < x1 && z + d / 2 > z0 && z - d / 2 < z1);
     for (let x = -700; x < 760; x += 34) for (let z = -1100; z < 700; z += 34) {
       const w = 22 + rand() * 8, d = 22 + rand() * 8, h = 17 + rand() * 6;
       const px = x + (rand() - 0.5) * 6, pz = z + (rand() - 0.5) * 6;
-      if (busy(px, pz, 16)) continue;
+      if (busy(px, pz, w, d)) continue;
       // spokes out of the Étoile stay open as avenues
       spots.push({ x: px, z: pz, w, d, h });
     }
@@ -253,7 +261,7 @@ function metroSign() {
 }
 
 /** Art Nouveau Métro entrance: two curling green stems with amber lamps and the enamel sign. */
-function MetroEntrance({ x, z }: { x: number; z: number }) {
+export function MetroEntrance({ x, z }: { x: number; z: number }) {
   const sign = useMemo(metroSign, []);
   const stem = useMemo(() => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 2.2, 0), new THREE.Vector3(0.15, 3.2, 0), new THREE.Vector3(0.6, 3.7, 0), new THREE.Vector3(1.05, 3.55, 0),

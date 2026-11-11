@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { useGame } from '../game/store';
+import { Lamp } from './Props';
 import { ambience } from '../game/ambience';
 import { BLOCK, CELL, N, PARKS, PLAZA, PROMENADE_X, QUAY_X, RIVER_W, SUN_DIR, W, cellCenter } from '../game/world';
 
@@ -74,11 +75,13 @@ export function River() {
           <meshStandardMaterial {...wall} color="#d9ccb5" />
         </mesh>
       ))}
-      {/* low stone parapet along the near quay */}
-      <mesh position={[QUAY_X + 0.35, 0.75, W / 2]} castShadow receiveShadow>
-        <boxGeometry args={[0.7, 0.9, 3000]} />
-        <meshStandardMaterial {...wall} color="#e6dac6" />
-      </mesh>
+      {/* low stone parapet along the near quay, open where the street runs onto the bridge */}
+      {[[W / 2 - 1500, BRIDGE_Z - 8], [BRIDGE_Z + 8, W / 2 + 1500]].map(([z0, z1]) => (
+        <mesh key={z0} position={[QUAY_X + 0.35, 0.75, (z0 + z1) / 2]} castShadow receiveShadow>
+          <boxGeometry args={[0.7, 0.9, z1 - z0]} />
+          <meshStandardMaterial {...wall} color="#e6dac6" />
+        </mesh>
+      ))}
       {/* cobbled quay walk between parapet and the promenade */}
       <mesh rotation-x={-Math.PI / 2} position={[(QUAY_X + PROMENADE_X - 4) / 2, 0.02, W / 2]} receiveShadow>
         <planeGeometry args={[PROMENADE_X - 4 - QUAY_X, 3000]} />
@@ -89,17 +92,23 @@ export function River() {
   );
 }
 
-/** Three-arch stone bridge carrying the Bridge exit across the river. */
+/**
+ * Three-arch stone bridge carrying the Bridge exit across the river, dressed like the great Paris bridges:
+ * pale voussoirs and keystones on each arch, a moulded cornice, vase-baluster balustrades, cast-iron lamps
+ * and four tall end piers crowned in gold.
+ */
 function Bridge() {
   const stone = usePbr('white_sandstone_blocks_02', [6, 1.5], { normalScale: 1.1 });
+  const L = RIVER_W + 2, top = 0.3;
+  const span = L / 3, rx = span * 0.4, ry = top - RIVER_Y - 1.1;
+  const archCentres = [0, 1, 2].map(k => -L / 2 + span * (k + 0.5));
   const geo = useMemo(() => {
-    const L = RIVER_W + 2, top = 0.3, bottom = RIVER_Y - 1.5;
+    const bottom = RIVER_Y - 1.5;
     const s = new THREE.Shape();
     s.moveTo(-L / 2, bottom); s.lineTo(L / 2, bottom); s.lineTo(L / 2, top); s.lineTo(-L / 2, top); s.lineTo(-L / 2, bottom);
     // shallow elliptical arches springing from the waterline, kept below the deck
-    const span = L / 3, rx = span * 0.4, ry = top - RIVER_Y - 1.1;
-    for (let k = 0; k < 3; k++) {
-      const cx = -L / 2 + span * (k + 0.5), h = new THREE.Path();
+    for (const cx of archCentres) {
+      const h = new THREE.Path();
       h.moveTo(cx + rx, bottom + 0.4); h.lineTo(cx + rx, RIVER_Y);
       h.absellipse(cx, RIVER_Y, rx, ry, 0, Math.PI, false, 0);
       h.lineTo(cx - rx, bottom + 0.4); h.lineTo(cx + rx, bottom + 0.4);
@@ -109,12 +118,64 @@ function Bridge() {
     g.translate(0, 0, -7);
     return g;
   }, []);
+  // the ring of voussoirs round each arch, standing slightly proud of both faces
+  const voussoir = useMemo(() => {
+    const ring = new THREE.Shape(), t = 0.9;
+    ring.absellipse(0, 0, rx + t, ry + t, 0, Math.PI, false, 0);
+    ring.lineTo(-rx, 0);
+    ring.absellipse(0, 0, rx, ry, Math.PI, 0, true, 0);
+    ring.lineTo(rx + t, 0);
+    return new THREE.ExtrudeGeometry(ring, { depth: 14.3, bevelEnabled: false, curveSegments: 32 }).translate(0, 0, -7.15);
+  }, []);
+  const balusters = useMemo(() => {
+    // a turned vase baluster
+    const prof = [[0.0, 0], [0.09, 0], [0.09, 0.06], [0.05, 0.1], [0.075, 0.32], [0.045, 0.52], [0.06, 0.58], [0.06, 0.62], [0.0, 0.62]].map(([r, y]) => new THREE.Vector2(r, y));
+    const g = new THREE.LatheGeometry(prof, 8);
+    const pts: THREE.Matrix4[] = [], o = new THREE.Object3D();
+    for (const z of [-6.6, 6.6]) for (let x = -L / 2 + 3; x <= L / 2 - 3; x += 0.36) { o.position.set(x, 0.56, z); o.updateMatrix(); pts.push(o.matrix.clone()); }
+    const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: '#efe5d3', roughness: 0.8 }), pts.length);
+    pts.forEach((mx, i) => m.setMatrixAt(i, mx)); m.castShadow = true; m.receiveShadow = true;
+    return m;
+  }, []);
+  const gold = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e8b84a', metalness: 1, roughness: 0.28, emissive: '#7a4e10', emissiveIntensity: 0.6 }), []);
+  const lampXs = useMemo(() => [-L / 2 + 9, -L / 2 + 22, 0, L / 2 - 22, L / 2 - 9], []);
   return (
     <group position={[RIVER_MID, 0, BRIDGE_Z]}>
       <mesh geometry={geo} castShadow receiveShadow><meshStandardMaterial {...stone} color="#e3d6c0" /></mesh>
-      {[-6.6, 6.6].map(z => (
-        <mesh key={z} position={[0, 0.85, z]} castShadow receiveShadow><boxGeometry args={[RIVER_W + 2, 1.1, 0.6]} /><meshStandardMaterial {...stone} color="#ece1cf" /></mesh>
+      {archCentres.map(cx => (
+        <group key={cx}>
+          <mesh geometry={voussoir} position={[cx, RIVER_Y, 0]} receiveShadow><meshStandardMaterial {...stone} color="#f1e8d8" /></mesh>
+          {/* keystone with a carved medallion */}
+          <mesh position={[cx, RIVER_Y + ry + 0.45, 0]}><boxGeometry args={[1.3, 1.5, 14.5]} /><meshStandardMaterial {...stone} color="#f6eee0" /></mesh>
+          {[7.28, -7.28].map(z => <mesh key={z} position={[cx, RIVER_Y + ry + 0.5, z]} rotation-x={Math.PI / 2} material={gold}><cylinderGeometry args={[0.42, 0.42, 0.1, 24]} /></mesh>)}
+        </group>
       ))}
+      {/* moulded cornice under the balustrade, overhanging the faces */}
+      {[-7.15, 7.15].map(z => <mesh key={z} position={[0, 0.18, z]} castShadow receiveShadow><boxGeometry args={[L, 0.36, 0.5]} /><meshStandardMaterial {...stone} color="#f1e8d8" /></mesh>)}
+      {/* balustrade: plinth, vase balusters, hand rail */}
+      {[-6.6, 6.6].map(z => (
+        <group key={z}>
+          <mesh position={[0, 0.43, z]} castShadow receiveShadow><boxGeometry args={[L - 4, 0.26, 0.5]} /><meshStandardMaterial {...stone} color="#ece1cf" /></mesh>
+          <mesh position={[0, 1.25, z]} castShadow receiveShadow><boxGeometry args={[L - 4, 0.16, 0.56]} /><meshStandardMaterial {...stone} color="#f3eadb" /></mesh>
+          {/* small stone posts dividing the balustrade into bays */}
+          {[-1, -0.5, 0, 0.5, 1].map(f => <mesh key={f} position={[f * (L / 2 - 2.5), 0.85, z]} castShadow><boxGeometry args={[0.5, 0.95, 0.6]} /><meshStandardMaterial {...stone} color="#efe4d2" /></mesh>)}
+        </group>
+      ))}
+      <primitive object={balusters} />
+      {/* cast-iron candelabra lamps on the posts */}
+      <group position={[0, 0.8, 0]}>{lampXs.flatMap(x => [-6.6, 6.6].map(z => <Lamp key={`${x}${z}`} x={x} z={z} />))}</group>
+      {/* four end piers, each crowned with a gilded finial */}
+      {[-1, 1].flatMap(sx => [-1, 1].map(sz => (
+        <group key={`${sx}${sz}`} position={[sx * (L / 2 - 1.2), 0.3, sz * 6.6]}>
+          <mesh position={[0, 0.9, 0]} castShadow receiveShadow><boxGeometry args={[2.2, 1.8, 2.2]} /><meshStandardMaterial {...stone} color="#e9dfcc" /></mesh>
+          <mesh position={[0, 5.4, 0]} castShadow receiveShadow><boxGeometry args={[1.5, 7.4, 1.5]} /><meshStandardMaterial {...stone} color="#efe5d3" /></mesh>
+          <mesh position={[0, 9.3, 0]} castShadow><boxGeometry args={[2.0, 0.5, 2.0]} /><meshStandardMaterial {...stone} color="#f3eadb" /></mesh>
+          <mesh position={[0, 9.9, 0]} material={gold}><cylinderGeometry args={[0.55, 0.75, 0.7, 20]} /></mesh>
+          <mesh position={[0, 10.9, 0]} material={gold}><sphereGeometry args={[0.6, 20, 14]} /></mesh>
+          <mesh position={[0, 12.1, 0]} material={gold}><coneGeometry args={[0.38, 1.8, 16]} /></mesh>
+          {[0, Math.PI / 2].map(r => <mesh key={r} position={[0, 11.2, 0]} rotation-y={r} material={gold}><torusGeometry args={[0.85, 0.07, 8, 24, Math.PI]} /></mesh>)}
+        </group>
+      )))}
     </group>
   );
 }
@@ -231,12 +292,16 @@ export function Lights({ quality }: { quality: 'low' | 'medium' | 'high' }) {
   const dayCol = useMemo(() => new THREE.Color('#fff2e2'), []), duskCol = useMemo(() => new THREE.Color('#8fa6d8'), []);
   useFrame(({ camera, gl }) => {
     const l = light.current; if (!l) return;
-    // the overhead view barely moves, so its shadow map is drawn once instead of every frame
-    const top = useGame.getState().camMode === 'top';
-    if (top && gl.shadowMap.autoUpdate) { gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = true; }
-    else if (!top && !gl.shadowMap.autoUpdate) gl.shadowMap.autoUpdate = true;
+    // overhead views (the reveal map and the switch shot) show no sun shadows: from that height the 160 m shadow
+    // area slides under the camera and its contents pop in and out. The map is still drawn every frame so it is
+    // never stale when the camera comes back down.
+    const cm = useGame.getState().camMode, overhead = cm === 'top' || cm === 'switch';
+    if (!gl.shadowMap.autoUpdate) gl.shadowMap.autoUpdate = true;
     const d = ambience.dusk;
     l.intensity = THREE.MathUtils.lerp(2.9, 0.45, d); l.color.copy(dayCol).lerp(duskCol, d);
+    // seen from high up, the 160 m shadow area slides under the camera and its edge made dark patches pop in and
+    // out; fade the shadows away as the camera climbs (intensity only, so no shader recompiles)
+    l.shadow.intensity = overhead ? 0 : THREE.MathUtils.lerp(1, 0.55, d) * (1 - THREE.MathUtils.smoothstep(camera.position.y, 18, 55)); // softer at night, when the moon is the only light
     if (hemi.current) hemi.current.intensity = THREE.MathUtils.lerp(0.5, 0.18, d);
     // keep the shadow frustum centered on what the camera is looking at, snapped to avoid shimmer
     const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);

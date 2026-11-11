@@ -180,7 +180,7 @@ export function Landmarks() {
         <EiffelLights model={eiffel} />
       </group>
       {/* undo the baked real-world heading so the arch passage frames the avenue */}
-      <primitive object={arc} position={[ARC.x, 0.24, ARC.z]} rotation-y={-ARC_BAKED_HEADING + ARC.heading} scale={ARC.scale} />
+      <primitive object={arc} position={[ARC.x, 0.255, ARC.z]} rotation-y={-ARC_BAKED_HEADING + ARC.heading} scale={ARC.scale} />
       {MONUMENTS.map(m => <Monument key={m.id} {...m} />)}
       <Montmartre />
     </>

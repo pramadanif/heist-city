@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { CELL, EXITS, N, QUAY_X, VAULTS, W, cellCenter, cellOf, cname, exitAt } from '../game/world';
+import { CELL, EXITS, N, VAULTS, W, cellCenter, cellOf, cname, exitAt, exitGate } from '../game/world';
 import { focus, rt } from '../game/runtime';
 import { REVEAL } from '../game/reveal';
 import { useGame } from '../game/store';
@@ -52,19 +52,48 @@ function PingRing({ x, z, color, label, born }: { x: number; z: number; color: s
   );
 }
 
+function gateSign(name: string) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 160;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#111316'; g.fillRect(0, 0, 1024, 160);
+  g.fillStyle = '#e3c06a'; g.fillRect(0, 0, 1024, 10); g.fillRect(0, 150, 1024, 10);
+  g.fillStyle = '#ffffff'; g.font = '400 104px "Bebas Neue", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(`EXIT  ·  ${name.toUpperCase()}`, 512, 86);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+const STONE = new THREE.MeshStandardMaterial({ color: '#d9ccb4', roughness: 0.85 });
+const STEEL = new THREE.MeshStandardMaterial({ color: '#1d1f23', metalness: 0.7, roughness: 0.4 });
+
+/** A gate over the road at each exit: stone piers, a steel gantry with a lit sign, and a gold ring on the road. */
 export function ExitBeacons() {
   const phase = useGame(s => s.phase);
-  const cutscene = useGame(s => s.camMode === 'heist');
+  const cutscene = useGame(s => (s.camMode === 'heist' || s.camMode === 'chase'));
+  const signs = useMemo(() => EXITS.map(e => gateSign(e.name)), []);
+  const span = 11; // road plus kerbs
   return (
     <>
-      {EXITS.map(e => {
-        const c = cellCenter(e.r, e.c);
-        const off = { N: [0, -CELL / 2], S: [0, CELL / 2], E: [CELL / 2, 0], W: [QUAY_X - 10 - c.x, 0] }[e.side];
+      {EXITS.map((e, i) => {
+        const gt = exitGate(e);
         return (
-          <group key={e.name} position={[c.x + off[0], 0, c.z + off[1]]}>
-            <mesh rotation-x={-Math.PI / 2} position={[0, 0.05, 0]}><ringGeometry args={[2.6, 3.2, 48]} /><meshBasicMaterial color={[2.2, 1.7, 0.6]} toneMapped={false} transparent opacity={0.8} /></mesh>
-            <mesh position={[0, 12, 0]}><cylinderGeometry args={[0.35, 0.35, 24, 12, 1, true]} /><meshBasicMaterial color={[2.2, 1.7, 0.6]} toneMapped={false} transparent opacity={0.35} depthWrite={false} /></mesh>
-            {phase !== 'start' && !cutscene && <Html position={[0, phase === 'explore' ? 6 : 44, 0]} center distanceFactor={phase === 'explore' ? 18 : 240} zIndexRange={[3, 0]}><div className="exittag">EXIT · {e.name.toUpperCase()}</div></Html>}
+          <group key={e.name} position={[gt.x, 0, gt.z]} rotation-y={gt.yaw}>
+            {[-1, 1].map(sx => (
+              <group key={sx} position={[sx * span / 2, 0, 0]}>
+                <mesh material={STONE} position={[0, 3.2, 0]} castShadow><boxGeometry args={[1.3, 6.4, 1.3]} /></mesh>
+                <mesh material={STONE} position={[0, 6.6, 0]}><boxGeometry args={[1.6, 0.4, 1.6]} /></mesh>
+                <mesh position={[0, 7.1, 0]}><sphereGeometry args={[0.32, 12, 8]} /><meshBasicMaterial color={[2.4, 1.9, 0.8]} toneMapped={false} /></mesh>
+              </group>
+            ))}
+            <mesh material={STEEL} position={[0, 6.1, 0]}><boxGeometry args={[span, 0.35, 0.35]} /></mesh>
+            {[1, -1].map(sz => (
+              <mesh key={sz} position={[0, 5.15, sz * 0.2]} rotation-y={sz < 0 ? Math.PI : 0}>
+                <planeGeometry args={[7.2, 1.1]} /><meshBasicMaterial map={signs[i]} toneMapped={false} color={new THREE.Color(1.2, 1.2, 1.2)} />
+              </mesh>
+            ))}
+            <mesh material={STEEL} position={[0, 5.15, 0]}><boxGeometry args={[7.4, 1.25, 0.3]} /></mesh>
+            {/* the game's markers (ring and beam) stay out of the cinematics, where the gate is just a gate */}
+            <mesh visible={!cutscene} rotation-x={-Math.PI / 2} position={[0, 0.05, 0]}><ringGeometry args={[2.6, 3.2, 48]} /><meshBasicMaterial color={[2.2, 1.7, 0.6]} toneMapped={false} transparent opacity={0.8} /></mesh>
+            <mesh visible={!cutscene} position={[0, 12, 0]}><cylinderGeometry args={[0.35, 0.35, 24, 12, 1, true]} /><meshBasicMaterial color={[2.2, 1.7, 0.6]} toneMapped={false} transparent opacity={0.3} depthWrite={false} /></mesh>
+            {phase !== 'start' && phase !== 'explore' && !cutscene && <Html position={[0, 44, 0]} center distanceFactor={240} zIndexRange={[3, 0]}><div className="exittag">EXIT · {e.name.toUpperCase()}</div></Html>}
           </group>
         );
       })}
@@ -74,12 +103,17 @@ export function ExitBeacons() {
 
 const HOLO_Y = 42;
 
+/** Pursuing cruisers: how far behind the getaway car (in route cells), side offset, and where they stop on a bust. */
+const CHASE = [{ lag: 0.55, offset: -3, side: 2.2 }, { lag: 0.95, offset: 3, side: -2.2 }, { lag: 1.35, offset: 0, side: Math.PI }];
+
 export function RevealFx() {
   const revealed = useGame(s => s.revealed)!;
   const finishReveal = useGame(s => s.finishReveal);
   const [t, setT] = useState(0);
   const fired = useRef(new Set<string>());
   const runner = useRef<THREE.Group>(null);
+  const cops = useRef<(THREE.Group | null)[]>([]);
+  const block = useRef<THREE.Group>(null);
   const segs = useRef<THREE.Group>(null);
 
   const path = useMemo(() => {
@@ -125,8 +159,38 @@ export function RevealFx() {
         runner.current.position.copy(a).lerp(b, f);
         runner.current.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
       }
-      if (prog >= 0 && Math.floor(prog) !== Math.floor(prog - dt / REVEAL.segDur)) sfx.step();
+      // one tick per segment the runner enters. Use the unclamped progress: `prog` is held at 0 before the route
+      // starts, and comparing it with a negative previous value fired a click every frame (heard as a buzz)
+      const raw = (T - REVEAL.routeStart) / REVEAL.segDur, before = raw - dt / REVEAL.segDur;
+      if (raw >= 0 && before >= 0 && raw <= path.segCount && Math.floor(raw) !== Math.floor(before)) sfx.step();
     }
+    // the police give chase along the same streets, a few car lengths behind; on a bust they box the car in
+    const at = (q: number) => {
+      const i = Math.max(0, Math.min(path.segCount - 1, Math.floor(q))), a = path.pts[i], b = path.pts[i + 1];
+      const f = Math.max(0, Math.min(1, q - i));
+      return { p: a.clone().lerp(b, f), h: Math.atan2(b.x - a.x, b.z - a.z) };
+    };
+    const busted = revealed.outcome === 'busted' && T > end;
+    const runAt = at(Math.min(prog, path.segCount));
+    CHASE.forEach((c, k) => {
+      const g = cops.current[k]; if (!g) return;
+      const q = Math.min(prog, path.segCount) - c.lag;
+      g.visible = T > REVEAL.routeStart && q > -0.2;
+      const { p, h } = at(Math.max(0, q));
+      if (busted) {
+        // close in around the getaway car
+        const target = runAt.p.clone().add(new THREE.Vector3(Math.sin(runAt.h + c.side) * 16, 0, Math.cos(runAt.h + c.side) * 16));
+        g.position.lerp(target, Math.min(1, dt * 3)); g.rotation.y = Math.atan2(runAt.p.x - g.position.x, runAt.p.z - g.position.z);
+      } else {
+        g.position.copy(p).add(new THREE.Vector3(Math.cos(h) * c.offset, 0, -Math.sin(h) * c.offset));
+        g.rotation.y = h;
+      }
+    });
+    if (block.current) {
+      block.current.visible = busted;
+      if (busted) { block.current.position.copy(at(path.segCount + 0.35).p); block.current.rotation.y = runAt.h + Math.PI / 2; }
+    }
+    if (T > REVEAL.routeStart) once('chase', () => sfx.siren());
     if (T > end) once('outcome', () => {
       if (revealed.outcome === 'busted') { camShake.v = 1; sfx.siren(); }
       else if (revealed.outcome === 'escape') sfx.win(); else sfx.lose();
@@ -175,6 +239,13 @@ export function RevealFx() {
         ))}
       </group>
       <group ref={runner} visible={false} scale={3.2}><CarModel kind="sedan" paint="#d9b45a" /></group>
+      {CHASE.map((_, k) => (
+        <group key={k} ref={el => { cops.current[k] = el; }} visible={false} scale={3.2}><CarModel kind="hatch" livery="police" flashing /></group>
+      ))}
+      {/* the roadblock the route ran into: two cruisers across the street */}
+      <group ref={block} visible={false}>
+        {[-1, 1].map(sx => <group key={sx} position={[sx * 8, 0, 0]} rotation-y={sx * 0.35} scale={3.2}><CarModel kind="hatch" livery="police" flashing /></group>)}
+      </group>
     </group>
   );
 }

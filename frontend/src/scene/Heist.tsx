@@ -13,6 +13,7 @@ import { sfx } from '../game/sfx';
 import { facade } from './Buildings';
 import { Person, type Motion } from './Person';
 import { CarModel, type CarMotion } from './Vehicles';
+import { rearWheels, tyres } from './Tyres';
 
 const BARS = 8;
 const DOOR_W = 2.3, DOOR_H = 3.0;
@@ -67,6 +68,10 @@ export function HeistCutscene() {
   const bars = useRef<THREE.InstancedMesh>(null);
   const thiefMotion = useRef<Motion>({ speed: 0 });
   const carMotion = useRef<CarMotion>({ speed: 0, steer: 0 });
+  const cop = useRef<THREE.Group>(null);
+  const copMotion = useRef<CarMotion>({ speed: 0, steer: 0 });
+  const alarm = useRef<THREE.Group>(null);
+  const beam = useRef<THREE.Group>(null);
   const fired = useRef(new Set<string>());
   const tmp = useMemo(() => new THREE.Object3D(), []);
 
@@ -83,6 +88,8 @@ export function HeistCutscene() {
   const steel = useMemo(() => new THREE.MeshStandardMaterial({ color: '#9da2aa', metalness: 0.85, roughness: 0.32 }), []);
   const dark = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2a2d33', metalness: 0.7, roughness: 0.4 }), []);
   const fabric = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2c2a27', roughness: 0.92, metalness: 0 }), []);
+  const alarmMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.25, 0.15), toneMapped: false }), []);
+  const beamMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.08, 0.05), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), []);
   const goldMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffcf5a', metalness: 0.9, roughness: 0.22, emissive: '#ff9d2e', emissiveIntensity: 0.5 }), []);
 
   /** Where things stand for the target vault: u runs along the facade, `out` away from it, both in metres. */
@@ -112,8 +119,12 @@ export function HeistCutscene() {
     }
     if (handle.current) handle.current.rotation.z = -ease((T - 0.5) / 0.8) * Math.PI * 2;
     once('decrypt', () => sfx.decrypt());
-    if (T > 0.5) once('handle', () => sfx.bump());
-    if (T > 1.35) once('open', () => sfx.door());
+    // the moment the door gives, the alarm goes: a red beacon over the door and a bell
+    if (alarm.current) { alarm.current.visible = T > 1.35; alarm.current.position.copy(at(0, 0.35, SLAB + DOOR_H + 0.55)); }
+    if (beam.current) beam.current.rotation.y = T * 7;
+    if (T > 1.5) once('alarm', () => sfx.alarm());
+    if (T > 0.5) once('handle', () => sfx.vault());
+    if (T > 1.35) once('open', () => sfx.lock());
 
     // the thief steps out of the vault and walks to the car
     const keys: [number, number, number][] = [[2.2, 0, -0.5], [3.3, 0.3, 1.2], [4.2, 1.1, 2.25]];
@@ -146,7 +157,7 @@ export function HeistCutscene() {
     if (gold && bars.current) {
       for (let i = 0; i < BARS; i++) {
         const k = (T - (4.1 + i * 0.11)) / 0.5;
-        if (k <= 0 || k >= 1) { if (k >= 1) once('bar' + i, () => sfx.step()); continue; }
+        if (k <= 0 || k >= 1) { if (k >= 1 && i % 2 === 0) once('bar' + i, () => sfx.gold()); continue; } // every other bar: eight overlapping clinks turned to noise
         tmp.position.lerpVectors(from, boot, k); tmp.position.y += Math.sin(k * Math.PI) * 1.3;
         tmp.rotation.set(k * 7 + i, k * 5, 0); tmp.scale.setScalar(1);
         tmp.updateMatrix(); bars.current.setMatrixAt(n++, tmp.matrix);
@@ -154,14 +165,24 @@ export function HeistCutscene() {
       bars.current.count = n; bars.current.instanceMatrix.needsUpdate = true;
     }
 
-    // getaway: the car pulls away along the street
-    const drive = Math.max(0, T - 5.4);
+    // getaway: a burnout on the spot, rear tyres smoking, then the car launches and fishtails away
+    const spin = T > 5.4, go = Math.max(0, T - 6.2);
     if (T > 5.4) once('engine', () => sfx.engine());
-    carMotion.current.speed = Math.min(14, drive * 6);
+    carMotion.current.speed = spin ? 18 + go * 6 : 0;
+    carMotion.current.roll = spin && !go ? Math.sin(T * 40) * 0.012 : 0;
+    carMotion.current.pitch = go ? Math.max(0, 0.05 - go * 0.06) : 0;
+    const tail = go ? Math.sin(go * 9) * 0.2 * Math.exp(-go * 1.6) : 0;
     if (car.current) {
-      car.current.position.copy(carC).addScaledVector(f.t, 3 * drive * drive);
-      car.current.rotation.y = carYaw;
+      car.current.position.copy(carC).addScaledVector(f.t, (spin ? 0.15 * Math.min(1, T - 5.4) : 0) + 4.5 * go * go);
+      car.current.rotation.y = carYaw + tail;
+      if (spin && go < 1.2) rearWheels(car.current.position.x, car.current.position.z, carYaw + tail).forEach((w, i) => tyres.slide(`heist${i}`, w.x, 0, w.z, 0.75));
+      else for (const i of [0, 1]) tyres.lift(`heist${i}`);
     }
+    // a cruiser screams past the camera after the getaway car
+    const cu = -30 + Math.max(0, T - 6.5) * 34;
+    // (in the next lane over, clear of the getaway car)
+    if (cop.current) { cop.current.visible = T > 6.5; cop.current.position.copy(at(cu, 6.2, 0)); cop.current.rotation.y = carYaw; }
+    copMotion.current.speed = 34;
 
     // three shots with hard cuts: the door, the walk out, the getaway
     if (T < 2.3) {
@@ -174,8 +195,10 @@ export function HeistCutscene() {
     } else {
       heistCam.pos.copy(at(-6.5, 7.6, 2.4));
       heistCam.look.copy(car.current?.position ?? carC).setY(0.8);
+      const sh = T > 5.4 && T < 7 ? 0.035 : 0; // the burnout shakes the street
+      heistCam.pos.x += Math.sin(T * 41) * sh; heistCam.pos.y += Math.sin(T * 53 + 1) * sh;
     }
-    if (T >= REVEAL.heist) once('top', () => g.set({ camMode: 'top' }));
+    if (T >= REVEAL.heist) once('top', () => g.set({ camMode: 'chase' }));
   });
 
   return (
@@ -203,7 +226,16 @@ export function HeistCutscene() {
       <instancedMesh ref={bars} args={[undefined, undefined, BARS]} material={goldMat} frustumCulled={false}>
         <boxGeometry args={[0.28, 0.09, 0.13]} />
       </instancedMesh>
-      <group ref={car}><CarModel kind="sedan" paint="#14161b" motion={carMotion} /></group>
+      <group ref={car}><CarModel kind="sedan" paint="#14161b" motion={carMotion} lamps /></group>
+      <group ref={cop} visible={false}><CarModel kind="hatch" livery="police" flashing motion={copMotion} /></group>
+      {/* the alarm beacon over the vault door: a red dome with a turning beam */}
+      <group ref={alarm} visible={false}>
+        <mesh material={alarmMat}><sphereGeometry args={[0.16, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
+        <mesh material={dark} position-y={-0.04}><cylinderGeometry args={[0.2, 0.2, 0.08, 14]} /></mesh>
+        <group ref={beam} position-y={0.08}>
+          {[0, Math.PI].map(r => <mesh key={r} material={beamMat} rotation={[0, r, Math.PI / 2]} position={[r ? -1.6 : 1.6, 0, 0]}><coneGeometry args={[0.7, 3.2, 16, 1, true]} /></mesh>)}
+        </group>
+      </group>
     </group>
   );
 }

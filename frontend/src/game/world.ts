@@ -85,8 +85,14 @@ export const vaultAt = (r: number, c: number) => VAULTS.findIndex(v => v.r === r
 export const exitAt = (r: number, c: number) => EXITS.findIndex(e => e.r === r && e.c === c);
 
 // Player spawn: on the boulevard just south of the bank, facing north, car parked ahead at the curb.
-export const SPAWN = { x: 0.2, z: bank.z + 13.5, heading: Math.PI };
-export const CAR_SPAWN = { x: 2.1, z: bank.z + 5.5, heading: Math.PI };
+// The round starts on the Étoile pavement where the thief stands on the title screen, with his car at the kerb
+// of the roundabout: the middle of the quarter, not at any target's door.
+export const CAR_SPAWN = (() => {
+  const a = Math.atan2(TITLE_HERO.z - ARC.z, TITLE_HERO.x - ARC.x) + 0.12, r = 28.4;
+  return { x: ARC.x + Math.cos(a) * r, z: ARC.z + Math.sin(a) * r, heading: Math.atan2(-Math.sin(a), Math.cos(a)) + Math.PI };
+})();
+/** He starts facing his car, so the first thing the camera shows is the way to get moving. */
+export const SPAWN = { x: TITLE_HERO.x, z: TITLE_HERO.z, heading: Math.atan2(CAR_SPAWN.x - TITLE_HERO.x, CAR_SPAWN.z - TITLE_HERO.z) };
 export const SUN_DIR: [number, number, number] = [-0.3, 0.474, 0.83]; // morning sun, 28° high, behind the camera's left shoulder so the avenue is lit
 
 export const PARKED = {
@@ -101,3 +107,58 @@ export const PARKED_CIVILIAN: { x: number; z: number; heading: number; paint: st
   { x: CELL * 5 + 2.1, z: CELL * 1 + 15, heading: Math.PI, paint: '#bfc4c9', kind: 'sedan' },
   { x: CELL * 6 - 2.1, z: CELL * 6 + 9, heading: 0, paint: '#4d5a3c', kind: 'hatch' },
 ];
+
+/**
+ * Where each exit actually leaves the quarter: a point on a real street at the edge of the grid (the gate),
+ * the way out beyond it, and the street's heading. Everything that drives or marks an exit uses these, so
+ * nothing ends up inside a block.
+ */
+export function exitGate(e: Exit): { x: number; z: number; yaw: number; out: { x: number; z: number } } {
+  switch (e.side) {
+    case 'N': return { x: 0, z: -3, yaw: 0, out: { x: 0, z: -80 } };                       // up the avenue
+    case 'E': return { x: W + 5, z: CELL * 3, yaw: Math.PI / 2, out: { x: W + 90, z: CELL * 3 } }; // the Ring Road
+    case 'S': return { x: CELL * 2, z: W + 5, yaw: 0, out: { x: CELL * 2, z: W + 90 } };          // down to the Metro
+    case 'W': return { x: QUAY_X + 2, z: cellCenter(4, 0).z, yaw: Math.PI / 2, out: { x: QUAY_X - RIVER_W * 0.7, z: cellCenter(4, 0).z } }; // over the bridge
+  }
+}
+
+/**
+ * The boulevard that leaves the quarter through each gate: its start (the gate), direction, dressed length, where
+ * its direction sign hangs, and how far past the gate the getaway drives before the film ends (all in metres).
+ * North it stops short of the opera house; the Metro boulevard is short too, the Panthéon stands beyond it, so its
+ * tunnel comes early. The Bridge exit is the bridge itself.
+ */
+const AVENUES: Record<Side, { length: number; run: number; sign: number }> = {
+  N: { length: 104, run: 80, sign: 46 },
+  E: { length: 160, run: 157, sign: 46 },
+  S: { length: 66, run: 62, sign: 14 },
+  W: { length: 0, run: 76, sign: 0 },
+};
+export function exitAvenue(e: Exit) {
+  const g = exitGate(e), dx = g.out.x - g.x, dz = g.out.z - g.z, l = Math.hypot(dx, dz);
+  return { x: g.x, z: g.z, dx: dx / l, dz: dz / l, ...AVENUES[e.side] };
+}
+/** The elevated ring road crossing the Ring Road exit's boulevard, and the tunnel portal on the Metro exit's. */
+export const RING_ROAD_X = W + 125;
+export const TUNNEL_Z = W + 44;
+
+/** Height of the driving surface: the bridge deck stands 0.3 m above the street. */
+export function roadHeight(x: number, z: number) {
+  return x < QUAY_X + 0.5 && x > QUAY_X - RIVER_W - 1 && Math.abs(z - cellCenter(4, 0).z) < 7 ? 0.3 : 0;
+}
+
+/** Height of whatever a person stands on at (x, z): pavement slabs, the Étoile, park lawns, the bridge or asphalt. */
+export function groundHeight(x: number, z: number) {
+  const deck = roadHeight(x, z); if (deck) return deck;
+  const d = Math.hypot(x - ARC.x, z - ARC.z);
+  if (d < 17) return 0.24;   // the Arc's island
+  if (d < 36) return 0.02;   // the roundabout and its pavement ring
+  if (x > PROMENADE_X - 6 && x < PROMENADE_X + 2) return 0.28;
+  const c = Math.floor(x / CELL), r = Math.floor(z / CELL);
+  if (r >= 0 && r < N && c >= 0 && c < N && !PLAZA.has(`${r}-${c}`)) {
+    const lx = Math.abs(x - (c * CELL + CELL / 2)), lz = Math.abs(z - (r * CELL + CELL / 2));
+    if (PARKS.has(`${r}-${c}`)) { if (lx < (BLOCK - 9) / 2 && lz < (BLOCK - 9) / 2) return 0.38; if (lx < (BLOCK - 2) / 2 && lz < (BLOCK - 2) / 2) return 0.32; }
+    if (lx < BLOCK / 2 && lz < BLOCK / 2) return 0.28;
+  }
+  return 0.02;
+}

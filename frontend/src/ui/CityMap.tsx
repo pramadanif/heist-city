@@ -3,6 +3,8 @@ import { useGame } from '../game/store';
 import { focus, rt } from '../game/runtime';
 import { gps } from '../game/gps';
 import { objective } from '../game/objective';
+import { vaultFeasible } from '../game/logic';
+import { exitGate } from '../game/world';
 import { ARC, BLOCK, CELL, COLS, EXITS, INFORMANTS, N, PARKS, PLAZA, QUAY_X, RIVER_W, VAULTS, W, cellCenter } from '../game/world';
 
 // world area shown on the map, in metres
@@ -48,21 +50,22 @@ export function CityMap() {
       ctx.fillStyle = '#b89a55'; ctx.fillRect(ARC.x - 9, ARC.z - 5, 18, 10);
       // vaults
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      VAULTS.forEach(v => {
+      VAULTS.forEach((v, vi) => {
         const p = cellCenter(v.r, v.c);
+        const possible = vaultFeasible(vi, st.pings, st.intel);
+        ctx.globalAlpha = possible ? 1 : 0.35;
         ctx.fillStyle = '#1f2f4f'; ctx.fillRect(p.x - BLOCK / 2, p.z - BLOCK / 2, BLOCK, BLOCK);
         ctx.strokeStyle = '#e3c06a'; ctx.lineWidth = 1.6; ctx.strokeRect(p.x - BLOCK / 2 + 0.8, p.z - BLOCK / 2 + 0.8, BLOCK - 1.6, BLOCK - 1.6);
         ctx.fillStyle = '#ffffff'; ctx.font = '700 6px "Barlow Condensed", sans-serif'; ctx.fillText(v.short, p.x, p.z - 2.5);
         const ping = st.pings.find(q => q.r === v.r && q.c === v.c);
         ctx.font = '600 5.4px "Barlow Condensed", sans-serif';
         ctx.fillStyle = ping ? (ping.result === 'HOT' ? '#ff6a4d' : ping.result === 'WARM' ? '#ffb04a' : '#8fb4ee') : 'rgba(255,255,255,.6)';
-        ctx.fillText(ping ? ping.result : 'TARGET', p.x, p.z + 5);
+        ctx.fillText(ping ? ping.result : possible ? 'TARGET' : 'RULED OUT', p.x, p.z + 5);
+        ctx.globalAlpha = 1;
       });
       // exits
       EXITS.forEach(e => {
-        const c = cellCenter(e.r, e.c);
-        const [dx, dz] = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] }[e.side];
-        const x = e.side === 'W' ? QUAY_X - RIVER_W - 2 : c.x + dx * (CELL / 2 + 8), z = c.z + dz * (CELL / 2 + 8);
+        const gt = exitGate(e), x = gt.x + (e.side === 'W' ? -8 : e.side === 'E' ? 6 : 0), z = gt.z + (e.side === 'N' ? -6 : e.side === 'S' ? 6 : 0);
         ctx.fillStyle = '#e3c06a'; ctx.beginPath(); ctx.arc(x, z, 6.5, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#120d02'; ctx.font = '800 7.4px "Barlow Condensed", sans-serif'; ctx.fillText('EXIT', x, z);
         ctx.fillStyle = '#ffffff'; ctx.font = '700 6.7px "Barlow Condensed", sans-serif';

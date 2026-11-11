@@ -13,7 +13,7 @@ const pip = INFORMANTS.find(i => i.id === 'kid')!;
 export const TUTORIAL: TutStep[] = [
   { title: 'Read the job', text: 'Your phone has the brief from the Boss. Read it, close the phone, then look at the city map.', keys: 'Enter',
     done: s => !s.phoneOpen && !s.mapOpen && s.camMode === 'follow' && s.sealed },
-  { title: 'Walk to the bank', text: 'Click the screen to look around with the mouse. Walk to the gold marker in front of the Cipher Bank.', keys: 'W A S D',
+  { title: 'Walk to the bank', text: 'Click the screen to look around with the mouse. Follow the gold line to the marker in front of the Cipher Bank, by the river. Your car is at the kerb (F) if you want it.', keys: 'W A S D',
     mark: { x: bank.x - 12.5, z: bank.z - 2 }, done: () => Math.hypot(rt.px - (bank.x - 12.5), rt.pz - (bank.z - 2)) < 3.5 },
   { title: 'Scan for the gold', text: 'Ping your scanner. Your position is encrypted, the distance to the gold is computed on ciphertext, and only you can read the answer.', keys: 'Q',
     done: s => s.pings.length > 0 },

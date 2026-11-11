@@ -7,7 +7,7 @@ import { rt } from '../game/runtime';
 import { useGame } from '../game/store';
 import { collide, playerCarBox, SOLIDS } from '../game/physics';
 import { camShake, doAction, near } from '../game/actions';
-import { INFORMANTS, TITLE_HERO, VAULTS, W, cellCenter } from '../game/world';
+import { INFORMANTS, TITLE_HERO, VAULTS, W, cellCenter, groundHeight, roadHeight } from '../game/world';
 import { sfx } from '../game/sfx';
 import { ambience } from '../game/ambience';
 import { heistCam } from '../game/reveal';
@@ -93,7 +93,7 @@ export function Player() {
       const yaw = rt.camYaw, fx = Math.sin(yaw), fz = Math.cos(yaw);
       let dx = fx * ay - fz * ax, dz = fz * ay + fx * ax;
       const len = Math.hypot(dx, dz);
-      const target = len > 0.1 ? (input.held.has('sprint') ? 5.8 : 3.2) * Math.min(1, len) : 0;
+      const target = len > 0.1 ? (input.held.has('sprint') ? 4.4 : 2.9) * Math.min(1, len) : 0;
       rt.pSpeed = damp(rt.pSpeed, target, 10, dt);
       if (len > 0.1) { dx /= len; dz /= len; rt.ph = angleDamp(rt.ph, Math.atan2(dx, dz), 12, dt); }
       const mx = Math.sin(rt.ph) * rt.pSpeed * dt, mz = Math.cos(rt.ph) * rt.pSpeed * dt;
@@ -135,11 +135,13 @@ export function Player() {
     carMotion.current.speed = rt.cv; carMotion.current.steer = rt.steer;
 
     if (charRef.current) {
-      charRef.current.visible = rt.mode === 'walk' && g.camMode !== 'phone' && g.camMode !== 'heist' && g.camMode !== 'prologue';
-      charRef.current.position.set(rt.px, 0.28, rt.pz);
+      charRef.current.visible = g.phase !== 'start' && rt.mode === 'walk' && g.camMode !== 'phone' && g.camMode !== 'heist' && g.camMode !== 'chase' && g.camMode !== 'prologue';
+      // feet on whatever is underfoot, easing over kerbs instead of popping
+      const gy = groundHeight(rt.px, rt.pz), y0 = charRef.current.position.y;
+      charRef.current.position.set(rt.px, Math.abs(gy - y0) > 1 ? gy : y0 + (gy - y0) * Math.min(1, dt * 14), rt.pz);
       charRef.current.rotation.y = rt.ph;
     }
-    if (carRef.current) { carRef.current.position.set(rt.cx, 0, rt.cz); carRef.current.rotation.y = rt.ch; carRef.current.visible = g.camMode !== 'heist'; } // the cutscene has its own thief and car
+    if (carRef.current) { carRef.current.position.set(rt.cx, roadHeight(rt.cx, rt.cz), rt.cz); carRef.current.rotation.y = rt.ch; carRef.current.visible = g.phase !== 'start' && g.camMode !== 'heist' && g.camMode !== 'chase'; } // the title screen has its own thief and car on this very spot // the cutscene has its own thief and car
     // suspension feel: body rolls into turns, squats on throttle, dives on braking
     const sp = susp.current;
     // acceleration smoothed over ~0.25 s: per-frame differences are noisy and made the body judder on its wheels
@@ -242,10 +244,12 @@ export function Player() {
       for (const beat of [0.05, 1.9, 2.45, 3.0]) if (T - dt < beat && T >= beat) sfx.whoosh();
       camPos.current.copy(p); camLook.current.copy(l);
       if (T >= 3.75) { sw.t = 0; g.set({ camMode: 'phone', phoneOpen: true }); } // land in first person, phone in hand
-    } else if (g.camMode === 'heist' || g.camMode === 'prologue') {
+    } else if (g.camMode === 'heist' || g.camMode === 'chase' || g.camMode === 'prologue') {
       // the cutscene frames its own shots (with hard cuts), so follow it exactly
       camPos.current.copy(heistCam.pos); camLook.current.copy(heistCam.look);
     } else {
+      // overhead: once nearly there, lock the camera so the city does not shimmer from sub-pixel drift
+      if (g.camMode === 'top' && camPos.current.distanceTo(tp) < 0.05) { camPos.current.copy(tp); camLook.current.copy(tl); }
       camPos.current.x = damp(camPos.current.x, tp.x, k, dt);
       camPos.current.y = damp(camPos.current.y, tp.y, k, dt);
       camPos.current.z = damp(camPos.current.z, tp.z, k, dt);
@@ -258,6 +262,12 @@ export function Player() {
       camShake.v = Math.max(0, camShake.v - dt * 1.6);
     }
     camera.lookAt(camLook.current);
+    // depth precision: high up, a 0.1 m near plane leaves too few depth steps for surfaces a few mm apart
+    // (road, pavement, markings) and they flicker; raise it with height, which costs nothing up there
+    const cine = g.camMode === 'prologue' || g.camMode === 'heist' || g.camMode === 'chase';
+    // cutscene cameras never come closer than ~0.5 m to anything, so they can afford a deeper near plane too
+    const pc2 = camera as THREE.PerspectiveCamera, nearPlane = THREE.MathUtils.clamp(camera.position.y * 0.02, cine ? 0.35 : 0.1, 6);
+    if (Math.abs(pc2.near - nearPlane) > 0.02) { pc2.near = nearPlane; pc2.updateProjectionMatrix(); }
     // thin the haze when the camera lifts for the bird's-eye reveal
     const fog = scene.fog as THREE.Fog | null;
     if (fog) { const top = g.camMode === 'top' || g.camMode === 'switch'; fog.near = damp(fog.near, top ? 400 : 320, 2, dt); fog.far = damp(fog.far, top ? 780 : 2000, 2, dt); }

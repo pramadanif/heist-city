@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react';
 import { focus, rt } from '../game/runtime';
 import { useGame } from '../game/store';
 import { gps } from '../game/gps';
+import { vaultFeasible } from '../game/logic';
+import { exitGate } from '../game/world';
 import { ARC, BLOCK, CELL, EXITS, INFORMANTS, N, PARKS, PLAZA, QUAY_X, RIVER_W, VAULTS, cellCenter } from '../game/world';
 
 const RANGE = 95; // meters from center to ring
@@ -48,13 +50,14 @@ export function Minimap() {
       VAULTS.forEach((v, i) => {
         const p = cellCenter(v.r, v.c);
         const gold = st.revealed && st.phase !== 'explore' && st.revealed.gold === i;
-        g.fillStyle = gold ? '#d9b45a' : '#2c4570';
+        const possible = vaultFeasible(i, st.pings, st.intel);
+        g.fillStyle = gold ? '#d9b45a' : possible ? '#2c4570' : '#6b6e74';
         g.fillRect(p.x - 7, p.z - 7, 14, 14);
+        if (!possible && !gold) { g.strokeStyle = '#2b2e34'; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x - 6, p.z - 6); g.lineTo(p.x + 6, p.z + 6); g.moveTo(p.x + 6, p.z - 6); g.lineTo(p.x - 6, p.z + 6); g.stroke(); }
       });
       EXITS.forEach(e => {
-        const p = cellCenter(e.r, e.c);
-        const o = { N: [0, -CELL / 2], S: [0, CELL / 2], E: [CELL / 2, 0], W: [-CELL / 2, 0] }[e.side];
-        g.fillStyle = '#8fb4ee'; g.beginPath(); g.arc(p.x + o[0], p.z + o[1], 4.5, 0, Math.PI * 2); g.fill();
+        const p = exitGate(e);
+        g.fillStyle = '#8fb4ee'; g.beginPath(); g.arc(p.x, p.z, 4.5, 0, Math.PI * 2); g.fill();
       });
       st.pings.forEach(p => {
         const c = cellCenter(p.r, p.c);

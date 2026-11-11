@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bucket, cellRisk, informantAnswer, nextCells, pingResult, resolveOutcome, routeValid, vaultFeasible } from './logic';
+import { bucket, cellRisk, informantAnswer, nextCells, pingResult, resolveOutcome, routeValid, suggestRoute, vaultFeasible } from './logic';
 import { VAULTS, EXITS, idx } from './world';
 
 const BANK = 0; // A6
@@ -72,5 +72,17 @@ describe('informants and deduction', () => {
     expect(cellRisk(0, 0, [{ kind: 'cabbie', answer: true }])).toBe('risky');
     expect(cellRisk(0, 0, [{ kind: 'cabbie', answer: false }])).toBe('safe');
     expect(cellRisk(7, 7, [])).toBe('');
+  });
+});
+
+describe('suggestRoute', () => {
+  it('finds a valid route from every target', () => {
+    for (let v = 0; v < VAULTS.length; v++) expect(routeValid(v, suggestRoute(v, []))).toBe(true);
+  });
+  it('avoids cells the tips mark as risky', () => {
+    const bridge = EXITS.findIndex(e => e.name === 'Bridge');
+    const route = suggestRoute(0, [{ kind: 'kid', exit: bridge, answer: true }]);
+    expect(routeValid(0, route)).toBe(true);
+    expect(route.every(c => cellRisk(c >> 3, c & 7, [{ kind: 'kid', exit: bridge, answer: true }]) !== 'risky')).toBe(true);
   });
 });

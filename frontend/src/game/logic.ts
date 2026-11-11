@@ -78,3 +78,29 @@ export function resolveOutcome(target: number, route: number[], gold: number, ro
   const outcome: Outcome = caught ? 'busted' : success ? 'escape' : 'empty';
   return { caught, caughtAt, success, outcome };
 }
+
+/**
+ * The cheapest legal getaway from the target to any exit (at most MAX_ROUTE cells), steering around cells the
+ * player's own decrypted tips mark as risky. Runs in the browser on what the player already knows.
+ */
+export function suggestRoute(target: number, intel: Intel[]): number[] {
+  const start = idx(VAULTS[target].r, VAULTS[target].c);
+  const weight = (i: number) => { const r = cellRisk(i >> 3, i & 7, intel); return r === 'risky' ? 12 : r === 'safe' ? 0.6 : 1; };
+  type Node = { cell: number; cost: number; path: number[] };
+  const open: Node[] = [{ cell: start, cost: 0, path: [] }];
+  const best = new Map<string, number>();
+  while (open.length) {
+    open.sort((a, b) => a.cost - b.cost);
+    const n = open.shift()!;
+    if (n.path.length && isExitCell(n.cell)) return n.path;
+    if (n.path.length >= MAX_ROUTE) continue;
+    for (let i = 0; i < 64; i++) {
+      if (i === start || n.path.includes(i) || !adjacent(i, n.cell)) continue;
+      const cost = n.cost + weight(i), key = `${i}:${n.path.length + 1}`;
+      if ((best.get(key) ?? Infinity) <= cost) continue;
+      best.set(key, cost);
+      open.push({ cell: i, cost, path: [...n.path, i] });
+    }
+  }
+  return [];
+}

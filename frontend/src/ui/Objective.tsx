@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useGame } from '../game/store';
 import { objective } from '../game/objective';
 import { gps } from '../game/gps';
+import { vaultFeasible } from '../game/logic';
+import { VAULTS } from '../game/world';
 
 const STAGES = ['Find the gold', 'Plan the getaway', 'Crack & escape'];
 
@@ -35,6 +37,7 @@ export function ObjectiveBanner() {
       </div>
       <p>{o.hint}</p>
       {o.target && <div className="obj-where"><i /><span ref={meters} /></div>}
+      <div className="obj-left">Gold could be in <b>{VAULTS.filter((_, i) => vaultFeasible(i, g.pings, g.intel)).length}</b> of 8 targets · <b>{3 - g.pings.length}</b> scans · <b>{Math.min(2 - g.askedInformants.length, Math.floor(g.cash / 500))}</b> tips left</div>
     </div>
   );
 }

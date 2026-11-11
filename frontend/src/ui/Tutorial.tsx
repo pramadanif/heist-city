@@ -8,7 +8,7 @@ export function TutorialCoach() {
   const tutorial = useGame(s => s.tutorial);
   const step = useGame(s => s.tutStep);
   const phase = useGame(s => s.phase);
-  const cutscene = useGame(s => s.camMode === 'heist');
+  const cutscene = useGame(s => (s.camMode === 'heist' || s.camMode === 'chase'));
   useEffect(() => {
     if (!tutorial) return;
     let raf = 0;

@@ -26,7 +26,7 @@ export function Phone() {
   ];
   const done = tasks.filter(t => t.ok).length;
   const msgs = g.tutorial ? [
-    'Training run tonight. The gold is in the Cipher Bank, right behind you.',
+    'Training run tonight. The gold is in the Cipher Bank, down by the river. Follow the gold line.',
     'The city sealed it onchain anyway, encrypted, like a real job. Follow the steps on the right.',
   ] : [
     'The gold was moved tonight. It sits in one of eight targets in this quarter: a bank, a casino, shops, a hotel, a museum.',

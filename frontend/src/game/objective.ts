@@ -2,6 +2,7 @@
 import { focus } from './runtime';
 import { TUTORIAL } from './tutorial';
 import { BLOCK, INFORMANTS, VAULTS, cellCenter, type Vault } from './world';
+import { vaultFeasible } from './logic';
 import type { useGame } from './store';
 
 type State = ReturnType<typeof useGame.getState>;
@@ -25,6 +26,9 @@ export function objective(s: State): Objective | null {
     return st && s.phase === 'explore' ? { title: st.title, hint: st.text, keys: st.keys, target: st.mark } : null;
   }
   if (s.phase !== 'explore' || !s.sealed) return null;
+  // the moment only one target still fits the tips, stop searching and plan
+  const left = VAULTS.filter((_, i) => vaultFeasible(i, s.pings, s.intel));
+  if (left.length === 1 && (s.pings.length || s.intel.length)) return { title: 'Plan the getaway', hint: `Only ${left[0].name} still fits your tips. The gold is there. Open the map and plan your escape.`, keys: 'M' };
   const pinged = new Set(s.pings.map(p => `${p.r}-${p.c}`));
   const hot = s.pings.some(p => p.result === 'HOT');
   if (s.pings.length === 0 || (!hot && s.pings.length < 3)) {

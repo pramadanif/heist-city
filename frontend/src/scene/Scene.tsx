@@ -1,8 +1,8 @@
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { Environment, Stars } from '@react-three/drei';
+import { Environment, PerformanceMonitor, Stars } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { ambience } from '../game/ambience';
 import { Bloom, EffectComposer, HueSaturation, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
@@ -17,12 +17,16 @@ import { Buildings } from './Buildings';
 import { Vaults } from './Vaults';
 import { VaultLandmarks } from './VaultLandmarks';
 import { Jumbotron } from './Jumbotron';
+import { AudioDirector } from './AudioDirector';
 import { CafeTerrace, StreetLamps, Trees } from './Props';
 import { Npcs } from './Npcs';
 import { Player } from './Player';
 import { ExitBeacons, PingFx, RevealFx } from './Fx';
 import { Guide } from './Guide';
 import { HeistCutscene } from './Heist';
+import { ChaseCinematic } from './Chase';
+import { TyreFx } from './Tyres';
+import { ExitRoads } from './Exits';
 import { PrologueScene } from './Prologue';
 
 // Rotates the morning HDRI so its sun (28° high) matches SUN_DIR.
@@ -86,17 +90,47 @@ function RevealMount() {
   return show ? <RevealFx /> : null;
 }
 
+/**
+ * Renders at most 60 frames a second. On 120 Hz screens the browser would otherwise draw twice as often for no
+ * visible gain, doubling the load on the GPU and CPU (heat, fan, and audio crackle when the machine is busy).
+ */
+function FrameCap() {
+  const advance = useThree(s => s.advance);
+  useFrame(() => { if (import.meta.env.DEV) rt.frames++; });
+  useEffect(() => {
+    const STEP = 1000 / 60;
+    let raf = 0, next = 0;
+    // R3F's own loop is off (frameloop="never"); this one steps the scene, with the time in seconds. Frames are
+    // due every STEP on a fixed schedule (half a display tick early is fine), so 90, 120 or 144 Hz screens all get 60.
+    const loop = (t: number) => {
+      raf = requestAnimationFrame(loop);
+      if (t < next - 4) return;
+      next = (t - next > STEP ? t : next) + STEP;
+      advance(t / 1000, true);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [advance]);
+  return null;
+}
+
 export function Scene() {
   const quality = useGame(s => s.quality);
-  const dpr: [number, number] = quality === 'high' ? [1, 1.5] : quality === 'medium' ? [1, 1] : [0.7, 0.8];
+  const base = quality === 'high' ? 1.5 : quality === 'medium' ? 1 : 0.8;
+  // automatic quality: on a busy or slower machine the render resolution steps down until frames are smooth again
+  const [scale, setScale] = useState(1);
+  const dpr = Math.max(0.6, base * scale);
   return (
     <Canvas
       shadows={quality === 'low' ? false : 'soft'}
       dpr={dpr}
+      frameloop="never"
       camera={{ fov: 55, near: 0.1, far: 3000, position: [-20, 8, 220] }}
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
       onCreated={({ gl, scene }) => { gl.toneMapping = THREE.NoToneMapping; gl.debug.checkShaderErrors = false; initAssetLoaders(gl); if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __rt: rt, __game: useGame, __THREE: THREE }); }}
     >
+      <FrameCap />
+      <PerformanceMonitor bounds={() => [50, 58]} flipflops={4} onDecline={() => setScale(k => Math.max(0.6, k - 0.15))} onIncline={() => setScale(k => Math.min(1, k + 0.1))} />
       <fog attach="fog" args={[FOG_COLOR, 320, 2000]} />
       <Suspense fallback={null}>
         <Environment files="/hdri/rustig_koppie_puresky_2k.hdr" background backgroundIntensity={1} environmentIntensity={1}
@@ -121,13 +155,17 @@ export function Scene() {
         <group name="CafeTerrace"><CafeTerrace /></group>
         <group name="Npcs"><Npcs /></group>
         <group name="ExitBeacons"><ExitBeacons /></group>
+        <group name="ExitRoads"><ExitRoads /></group>
         <PingFx />
         <group name="Guide"><Guide /></group>
         <Player />
         <group name="HeistCutscene"><HeistCutscene /></group>
+        <ChaseCinematic />
+        <TyreFx />
         <group name="PrologueScene"><PrologueScene /></group>
         <RevealMount />
         <ReadySignal />
+        <AudioDirector />
       </Suspense>
       {quality === 'high' ? (
         <EffectComposer multisampling={0} enableNormalPass={false}>

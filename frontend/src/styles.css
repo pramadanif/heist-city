@@ -501,6 +501,16 @@ kbd { border-radius: 2px; }
 /* ---------- heist cutscene ---------- */
 .cutscene { position: fixed; inset: 0; z-index: 24; pointer-events: none; }
 .cutscene .bar { position: absolute; left: 0; right: 0; height: 11vh; background: #000; animation: bar-in .5s cubic-bezier(.2, .9, .3, 1) both; }
+.cut-fx { position: absolute; inset: 0; overflow: hidden; --lines: 0; --slow: 0; }
+/* anime speed lines: thin radial streaks that flicker at the edges of the frame */
+.cut-fx .speedlines { position: absolute; inset: -30%; opacity: calc(var(--lines) * .85);
+  background: repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg 3.1deg, rgba(255,255,255,.5) 3.25deg 3.4deg, transparent 3.55deg 7deg, rgba(255,255,255,.28) 7.1deg 7.2deg, transparent 7.3deg 11deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 52%, #000 92%); mask: radial-gradient(closest-side, transparent 52%, #000 92%);
+  animation: lines-jit .09s steps(3) infinite; }
+@keyframes lines-jit { 0% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(1.7deg) scale(1.02); } 100% { transform: rotate(-1.1deg) scale(1.01); } }
+/* slow motion: a dark, desaturated vignette closes in */
+.cut-fx .slowmo { position: absolute; inset: 0; opacity: var(--slow); background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.55) 100%); backdrop-filter: saturate(.55) contrast(1.12); }
+@media (prefers-reduced-motion: reduce) { .cut-fx .speedlines { animation: none; } }
 .cutscene .bar.top { top: 0; } .cutscene .bar.bottom { bottom: 0; transform-origin: bottom; }
 @keyframes bar-in { from { height: 0; } }
 .cut-caption { position: absolute; left: max(48px, env(safe-area-inset-left)); bottom: calc(11vh + 28px); display: grid; gap: 2px; color: #fff; font-family: var(--cond);
@@ -546,7 +556,7 @@ kbd { border-radius: 2px; }
 .map-actions .btn.primary { background: #fff; color: #000; border-color: #fff; }
 .map-actions .btn.primary kbd { background: #000; color: #fff; }
 @media (max-width: 900px) { .citymap { grid-template-columns: 1fr; } .map-side { border-left: 0; border-top: 1px solid rgba(255, 255, 255, .08); } .map-canvas { max-height: 60vh; justify-self: center; width: min(100%, 60vh); } }
-.gadget-label { position: absolute; bottom: -22px; left: 0; right: 0; text-align: center; font: 700 12px var(--cond); letter-spacing: .14em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
+.gadget-label { position: absolute; bottom: -24px; white-space: nowrap; font-size: 11px !important; left: 0; right: 0; text-align: center; font: 700 12px var(--cond); letter-spacing: .14em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
 
 /* radar legend */
 .radar-row { display: flex; align-items: flex-end; gap: 10px; }
@@ -577,3 +587,24 @@ kbd { border-radius: 2px; }
   font: 700 13px var(--cond); letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .75); }
 .pro-skip:hover { color: #fff; }
 .pro-skip kbd { font: 700 12px var(--cond); background: rgba(255, 255, 255, .85); color: #000; padding: 1px 6px; border-radius: 2px; }
+
+/* ---------- speedometer (driving only) ---------- */
+.speedo { position: absolute; right: calc(24px + env(safe-area-inset-right)); bottom: calc(96px + env(safe-area-inset-bottom)); width: 170px; height: 170px;
+  opacity: 0; transform: translateY(10px) scale(.95); transition: opacity .3s, transform .3s; pointer-events: none; }
+.speedo.on { opacity: 1; transform: none; }
+.speedo svg { width: 100%; height: 100%; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .6)); }
+.speedo-track { fill: rgba(8, 10, 16, .72); stroke: rgba(255, 255, 255, .14); stroke-width: 7; stroke-linecap: round; }
+.speedo-fill { fill: none; stroke: #e3c06a; stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset .08s linear; }
+.speedo-tick { stroke: rgba(255, 255, 255, .7); stroke-width: 1.4; }
+.speedo-num { fill: rgba(255, 255, 255, .7); font: 700 7px 'Barlow Condensed', sans-serif; text-anchor: middle; }
+.speedo-needle { stroke: #ff4a3d; stroke-width: 2.4; stroke-linecap: round; }
+.speedo-hub { fill: #fff; }
+.speedo-read { position: absolute; left: 0; right: 0; bottom: 30px; display: grid; justify-items: center; line-height: 1; color: #fff; text-shadow: 0 2px 6px #000; }
+.speedo-read span:first-child { font: 400 34px 'Bebas Neue', sans-serif; }
+.speedo-read small { font: 700 10px 'Barlow Condensed', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: rgba(255, 255, 255, .6); }
+.speedo-gear { margin-top: 3px; font: 700 12px 'Barlow Condensed', sans-serif; padding: 0 6px; background: #e3c06a; color: #120d02; border-radius: 2px; }
+@media (max-width: 700px) { .speedo { width: 120px; height: 120px; bottom: 150px; } }
+.obj-left { font: 600 13px var(--cond); letter-spacing: .06em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
+.obj-left b { color: #fff; font-weight: 700; }
+.btn.suggest { background: #e3c06a; color: #120d02; border-color: #e3c06a; font-weight: 700; }
+.btn.suggest:disabled { opacity: .4; }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useGame } from '../game/store';
 import { informantById } from '../game/actions';
-import { cellRisk, nextCells, routeValid, vaultFeasible, MAX_ROUTE } from '../game/logic';
+import { cellRisk, nextCells, routeValid, suggestRoute, vaultFeasible, MAX_ROUTE } from '../game/logic';
 import { EXITS, VAULTS, cellOf, cname, exitAt, vaultAt } from '../game/world';
 import { short } from '../web3/heistClient';
 import { sfx } from '../game/sfx';
@@ -72,15 +72,18 @@ export function StartScreen() {
           <div className="title-page">
             <h2>Credits</h2>
             <p>Landmarks: Tour Eiffel, Arc de Triomphe, Palais Garnier, Panthéon, Sacré-Cœur and Notre-Dame by Codriver / 9570-6198 Québec inc., CC BY 4.0. Map data © OpenStreetMap contributors.</p>
-            <p>Cars by Daniel Zhabotinsky and SANYABEAST, CC BY 4.0. Characters: Microsoft Rocketbox, MIT.</p>
+            <p>Cars by Daniel Zhabotinsky and SANYABEAST, CC BY 4.0. "Gourami - Luxury Saloon" by ministephen, CC BY 4.0 (edited). "Boeing737" by manilov.ap and "MD '84 Armored" by Daniel Zhabotinsky, CC BY 4.0 (edited). Characters: Microsoft Rocketbox, MIT.</p>
             <p>Sky, trees and textures: Poly Haven, CC0. Built on the Zama Protocol.</p>
+            <p>Music: "Spy Glass", "Ethernight Club", "Night on the Docks" and "Hitman" (edited) by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License, creativecommons.org/licenses/by/4.0. "Smooth Guitar Fanfare" (trimmed) by OwlishMedia, CC BY 4.0. "Dark Stinger 1" by Kresiek The Furry, CC0.</p>
+            <p>Voices: briefing dialogue and the Zama advert generated with ElevenLabs (elevenlabs.io), voices "George", "Liam" and "Sarah".</p>
+            <p>Sounds: "Radar Bleep" by dklon and "Car tire squeal skid loop" by qubodup, CC BY 3.0 (both edited). Interface, RPG and sci-fi sounds by Kenney (kenney.nl), CC0. More CC0 sounds by Fantozzi, qubodup, looneybits, ggbotnet, bmaczero, rubberduck, ignasd and fupi via OpenGameArt.</p>
           </div>
         )}
         <ul className="title-menu" role="menu">
           {items.map((it, i) => (
             <li key={it.label} role="none">
               <button role="menuitem" className={`${i === sel ? 'on' : ''} ${it.locked ? 'locked' : ''}`}
-                onMouseEnter={() => { if (i !== sel) { setSel(i); sfx.step(); } }}
+                onMouseEnter={() => { if (i !== sel) setSel(i); }}
                 onClick={() => { if (!it.locked) it.action?.(); }} aria-disabled={it.locked}>
                 <span>{it.label}</span>
                 {it.value && <em>{it.value}</em>}
@@ -220,6 +223,7 @@ export function PlanBoard() {
               <div className="row">
                 <button className="btn" onClick={() => (L ? g.setPlan(target, route.slice(0, -1)) : g.setPlan(null, []))}>Undo step</button>
                 <button className="btn" onClick={() => g.setPlan(target, [])}>Clear route</button>
+                <button className="btn suggest" disabled={target === null} onClick={() => target !== null && g.setPlan(target, suggestRoute(target, intel))}>Suggest safe route</button>
               </div>
             </section>
             <section>

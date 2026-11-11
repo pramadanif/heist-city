@@ -6,7 +6,7 @@ import { idx } from './world';
 import { sfx } from './sfx';
 
 export type Phase = 'start' | 'explore' | 'resolving' | 'reveal' | 'done';
-export type CamMode = 'orbit' | 'prologue' | 'switch' | 'phone' | 'follow' | 'top' | 'heist';
+export type CamMode = 'orbit' | 'prologue' | 'switch' | 'phone' | 'follow' | 'top' | 'heist' | 'chase';
 export type Quality = 'low' | 'medium' | 'high';
 const savedQuality = (() => { try { return (localStorage.getItem('heist.quality') as Quality) || 'medium'; } catch { return 'medium'; } })();
 

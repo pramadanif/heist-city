@@ -9,6 +9,8 @@ export const rt = {
   camYaw: SPAWN.heading, camPitch: 0.22, camDist: 6.2,
   lastDrag: -10,
   revealT: -1,
+  /** frames drawn so far (dev builds), for measuring the frame rate */
+  frames: 0,
   timeLeft: 300,
 };
 

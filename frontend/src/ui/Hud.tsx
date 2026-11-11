@@ -7,6 +7,7 @@ import { sfx } from '../game/sfx';
 import { short } from '../web3/heistClient';
 import { Minimap } from './Minimap';
 import { ObjectiveBanner } from './Objective';
+import { Speedometer } from './Speedometer';
 import { LockIcon, RadarIcon, SirenIcon } from './icons';
 
 /** What the colours on the radar mean: scan results, then the map symbols. */
@@ -108,13 +109,14 @@ function TouchPad() {
 export function Hud() {
   const g = useGame();
   const touch = typeof window !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-  if (g.phase === 'start' || g.camMode === 'heist' || g.camMode === 'prologue') return null;
+  if (g.phase === 'start' || g.camMode === 'heist' || g.camMode === 'chase' || g.camMode === 'prologue') return null;
   const pingsLeft = 3 - g.pings.length;
   const tips = g.pings.length + g.intel.length;
   const [key, label] = g.prompt?.split('|') ?? [];
   return (
     <div className="hud">
       <ObjectiveBanner />
+      <Speedometer />
       <div className="hud-tr">
         <Clock />
         <div className="money">€{g.cash.toLocaleString('en-US')}</div>
@@ -126,7 +128,7 @@ export function Hud() {
         <RadarIcon />
         <span className="pips">{[0, 1, 2].map(i => <i key={i} className={i < pingsLeft ? 'on' : ''} />)}</span>
         <kbd>Q</kbd>
-        <span className="gadget-label">Scan</span>
+        <span className="gadget-label">{pingsLeft} scan{pingsLeft === 1 ? '' : 's'} left</span>
       </button>
       <button className="quality" onClick={() => g.setQuality(g.quality === 'low' ? 'medium' : g.quality === 'medium' ? 'high' : 'low')} title="Graphics quality">
         Graphics: {g.quality === 'low' ? 'Low' : g.quality === 'medium' ? 'Medium' : 'High'}

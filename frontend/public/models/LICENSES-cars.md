@@ -22,6 +22,7 @@ In every file we added a root node called `CarRoot` that sets the scale (to metr
 | cars/coupe_hatch/coupe_hatch.glb | '07 Generic Coupe - Low poly model ("Sigil '07") | Daniel Zhabotinsky | https://sketchfab.com/3d-models/22abe5284d4c4b55920b8462eb24a8c1 (000-128) |
 | cars/van_delivery_fr/van_delivery_fr.glb | French delivery van - Low poly model | Daniel Zhabotinsky | https://sketchfab.com/3d-models/a350a422d200485ea57778dc42139edc (000-053) |
 | cars/scooter_vintage/scooter_vintage.glb | SM Vintage Scooter 01 A ("[Archive] SM Vintage Scooter 01 A") | SANYABEAST (@sanchibbo) | https://sketchfab.com/3d-models/91b031e0cc1b438b8c94bcb6e87aa381 (000-109) |
+| cars/luxury_saloon/luxury_saloon.glb | Gourami - Luxury Saloon | ministephen | https://sketchfab.com/3d-models/bf29aca039c447ab913608e3f6818875 (Objaverse glbs/000-101) |
 
 Author profiles: https://sketchfab.com/DanielZhabotinsky and https://sketchfab.com/sanchibbo
 
@@ -32,3 +33,14 @@ Author profiles: https://sketchfab.com/DanielZhabotinsky and https://sketchfab.c
 
 ## Attribution text (put this in the game credits)
 "Modern Hatchback", "Generic sedan 2010", "Generic SUV", "'07 Generic Coupe", "80s Generic police car" and "French delivery van" by Daniel Zhabotinsky (https://sketchfab.com/DanielZhabotinsky), CC-BY 4.0. "SM Vintage Scooter 01 A" by SANYABEAST (https://sketchfab.com/sanchibbo), CC-BY 4.0. Mirrored via Objaverse (Allen Institute for AI). Models were rescaled and reoriented.
+
+## prologue/ (opening cinematic)
+| Path | Original title | Author | Source | License |
+|---|---|---|---|---|
+| prologue/airliner.glb | Boeing737 | manilov.ap | https://sketchfab.com/3d-models/boeing737-259de41be0c7410e86b7e79be33d6b3a | CC BY 4.0 |
+| prologue/armored_truck.glb | MD '84 Armored - Low poly model | Daniel Zhabotinsky | https://sketchfab.com/3d-models/md-84-armored-low-poly-model-26e809cce40e4359a3199649f12ef295 | CC BY 4.0 |
+
+Both were checked on their Sketchfab pages on 2026-11-10 ("CC Attribution") and mirrored via Objaverse. Changes:
+textures shrunk to 512 px; the airliner's airline livery (a real airline's name and logo) is painted over in the
+game with plain white and a navy tail, so no real brand appears. Scaled and reoriented at load time.
+- `luxury_saloon` (the Boss's car) is the author's own fictional design ("I designed my own luxury car", tagged "fictional"); its badge is the author's made-up emblem. Changes: the showroom floor and backdrop were removed, the model was turned to face +Z, scaled to metres (5.25 m long), lightly simplified and meshopt-compressed. In the game the paint is set to black and both number plates are replaced with a made-up Paris plate.

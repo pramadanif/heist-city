@@ -387,40 +387,45 @@ export function CarModel({ kind, paint, livery, flashing = false, motion, shadow
 
 Object.values(CARS).forEach(c => preloadAsset(c.url));
 
+const LUXURY_URL = '/models/cars/luxury_saloon/luxury_saloon.glb';
+
+/** A Paris registration (fictional). */
+function parisPlate() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, 1024, 256);
+  g.fillStyle = '#123c9c'; g.fillRect(0, 0, 120, 256); g.fillRect(904, 0, 120, 256);
+  g.fillStyle = '#ffffff'; g.font = '700 86px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('F', 60, 180); g.font = '700 72px Arial, sans-serif'; g.fillText('75', 964, 180);
+  g.fillStyle = '#ffd400'; for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; g.beginPath(); g.arc(60 + Math.cos(a) * 34, 80 + Math.sin(a) * 34, 5, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = '#111111'; g.font = '700 168px "Arial Narrow", Arial, sans-serif'; g.fillText('BS-750-PX', 512, 136);
+  g.strokeStyle = '#111111'; g.lineWidth = 8; g.strokeRect(4, 4, 1016, 248);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
+  return t;
+}
+
 /**
- * A black stretch limousine made the way coachbuilders make them: the sedan is cut behind the front doors and
- * lengthened. Vertices ahead of the cut move forward, those behind it move back, and the cabin in between is
- * stretched, so the windows and sills run on unbroken.
+ * The Boss's car: a long, low luxury saloon in black, chrome grille, privacy glass and Paris plates
+ * ("Gourami", a fictional design; see LICENSES-cars.md).
  */
-export function StretchLimo({ stretch = 2.6 }: { stretch?: number }) {
-  const { scene } = useAsset(CARS.sedan.url);
+export function LuxurySaloon({ paint = '#0b0d11' }: { paint?: string }) {
+  const { scene } = useAsset(LUXURY_URL);
   const model = useMemo(() => {
     const m = scene.clone(true);
-    m.updateMatrixWorld(true);
-    const inv = m.matrixWorld.clone().invert();
-    const v = new THREE.Vector3();
-    const cut0 = -0.35, cut1 = 0.15; // a short band at mid-cabin is spread over `stretch`
+    const plate = parisPlate();
     m.traverse(o => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      const toCar = mesh.matrixWorld.clone().premultiply(inv), back = toCar.clone().invert();
-      const g = mesh.geometry.clone(), pos = g.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        v.fromBufferAttribute(pos, i).applyMatrix4(toCar);
-        if (v.z > cut1) v.z += stretch / 2;
-        else if (v.z < cut0) v.z -= stretch / 2;
-        else v.z = (v.z - cut0) / (cut1 - cut0) * (cut1 - cut0 + stretch) + cut0 - stretch / 2;
-        v.applyMatrix4(back); pos.setXYZ(i, v.x, v.y, v.z);
-      }
-      g.computeBoundingBox(); g.computeBoundingSphere();
-      mesh.geometry = g;
       const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-      if (CARS.sedan.body.test(mat.name)) { mat.color.set('#07080a'); mat.metalness = 0.6; mat.roughness = 0.18; mat.envMapIntensity = 1.6; }
-      else if (/void|glass_rim/i.test(mat.name)) { mat.color.set('#0b0c0e'); mat.map = null; mat.transparent = false; mat.opacity = 1; } // cabin and pillar trim, now long
-      else if (/glass/i.test(mat.name)) { mat.color.set('#050608'); mat.transparent = true; mat.opacity = 0.94; mat.metalness = 0.4; mat.roughness = 0.12; mat.envMapIntensity = 0.5; } // privacy glass
+      if (mat.name === 'Paint') { mat.color.set(paint); mat.metalness = 0.75; mat.roughness = 0.2; mat.envMapIntensity = 1.6; }
+      else if (mat.name === 'Glass') { mat.color.set('#07090c'); mat.metalness = 0.6; mat.roughness = 0.08; mat.envMapIntensity = 1.2; } // privacy glass
+      else if (mat.name === 'Chrome') { mat.metalness = 1; mat.roughness = 0.12; mat.envMapIntensity = 1.8; }
+      else if (mat.name === 'RearLED') { mat.emissive.set('#ff1a10'); mat.emissiveIntensity = 2.2; mat.toneMapped = false; }
+      else if (/^NumberPlate/.test(mat.name)) { mat.map = plate; }
       mesh.material = mat; mesh.castShadow = false; mesh.receiveShadow = true;
     });
     return m;
-  }, [scene, stretch]);
+  }, [scene, paint]);
   return <primitive object={model} />;
 }
+preloadAsset(LUXURY_URL);

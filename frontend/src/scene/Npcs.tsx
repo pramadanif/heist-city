@@ -1,9 +1,9 @@
 // Informants, pedestrians and parked cars that make the street feel alive.
-import { useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { ARC, CELL, INFORMANTS, PARKED, PARKED_CIVILIAN, PROMENADE_X, TITLE_HERO, cellCenter } from '../game/world';
+import { ARC, CELL, INFORMANTS, PARKED, PARKED_CIVILIAN, PROMENADE_X, TITLE_HERO, cellCenter, groundHeight } from '../game/world';
 import { ambience } from '../game/ambience';
 import { useGame } from '../game/store';
 import { Person, type Motion, type PersonKind } from './Person';
@@ -100,6 +100,9 @@ function TrafficCar({ loop, index }: { loop: typeof LOOPS[number]; index: number
   const heading = useRef(Math.PI / 2);
   useFrame(({ clock }, dt) => {
     const g = ref.current; if (!g) return;
+    // traffic clears off the streets for the getaway cinematics, so nothing drives through the shots
+    const cm = useGame.getState().camMode;
+    g.visible = cm !== 'heist' && cm !== 'chase';
     const d = clock.elapsedTime * loop.speed + loop.phase * laneLength(loop);
     const p = lanePoint(loop, d), q = lanePoint(loop, d + 0.6);
     const h = Math.atan2(q.x - p.x, q.z - p.z);
@@ -118,20 +121,46 @@ function TrafficCar({ loop, index }: { loop: typeof LOOPS[number]; index: number
   return <group ref={ref}><CarModel kind={loop.kind} paint={loop.paint} motion={motion} lamps /></group>;
 }
 
+/**
+ * A pedestrian pacing between two points like a real person: speeds up from a standstill, slows before the end,
+ * stops for a moment (sometimes checking their phone or looking around), turns round on the spot and walks back.
+ */
 function Pedestrian({ w }: { w: Walker }) {
   const ref = useRef<THREE.Group>(null);
-  const motion = useRef<Motion>({ speed: w.speed });
-  const a = new THREE.Vector3(...w.a), b = new THREE.Vector3(...w.b);
-  const len = a.distanceTo(b);
-  useFrame(({ clock }) => {
-    if (!ref.current) return;
-    const d = (clock.elapsedTime * w.speed + w.offset * len * 2) % (len * 2);
-    const forward = d < len;
-    const t = forward ? d / len : 2 - d / len;
-    ref.current.position.lerpVectors(a, b, t);
-    const dir = forward ? b.clone().sub(a) : a.clone().sub(b);
-    ref.current.rotation.y = Math.atan2(dir.x, dir.z);
+  const motion = useRef<Motion>({ speed: 0 });
+  const st = useRef({ d: w.offset, dir: 1, v: 0, pause: 0, yaw: 0, act: undefined as Motion['action'] });
+  const [a, b, len] = useMemo(() => { const a = new THREE.Vector3(...w.a), b = new THREE.Vector3(...w.b); return [a, b, a.distanceTo(b)] as const; }, [w]);
+  const pace = useMemo(() => w.speed * (0.9 + ((w.offset * 97) % 1) * 0.2), [w]);
+  useFrame((_, dt) => {
+    const g = ref.current; if (!g) return;
+    dt = Math.min(dt, 0.05);
+    const s = st.current, pos = s.d * len;
+    if (s.pause > 0) {
+      s.pause -= dt; s.v = Math.max(0, s.v - dt * 2.5); // the last step settles instead of freezing mid-stride
+      if (s.pause <= 0) { s.dir = -s.dir; s.act = undefined; }
+    } else {
+      const left = s.dir > 0 ? len - pos : pos;
+      const want = left < 2.2 ? Math.max(0.55, pace * Math.sqrt(left / 2.2)) : pace;   // slow down before stopping
+      s.v += (want - s.v) * Math.min(1, dt * 2.2);                           // and ease up to walking pace
+      s.d = THREE.MathUtils.clamp(s.d + (s.dir * s.v * dt) / len, 0, 1);
+      if ((s.dir > 0 && s.d >= 1) || (s.dir < 0 && s.d <= 0)) {
+        const r = Math.random();
+        s.pause = 1.2 + Math.random() * 2.4;
+        s.act = r < 0.2 ? 'Phone' : r < 0.4 ? 'LookAround' : undefined;
+        if (s.act) s.pause += 2;
+      }
+    }
+    g.position.lerpVectors(a, b, s.d);
+    g.position.y = groundHeight(g.position.x, g.position.z); // feet on the pavement, the road or a lawn alike
+    // face the way they are going; in a pause turn round smoothly toward the way back
+    const heading = Math.atan2((b.x - a.x) * (s.pause > 0 ? -s.dir : s.dir), (b.z - a.z) * (s.pause > 0 ? -s.dir : s.dir));
+    const turnNow = s.pause <= 0 || s.pause < 0.9;
+    if (turnNow) { let dh = heading - s.yaw; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); s.yaw += dh * Math.min(1, dt * (s.pause > 0 ? 3.5 : 8)); }
+    g.rotation.y = s.yaw;
+    motion.current.speed = s.v;
+    motion.current.action = s.act;
   });
+  useEffect(() => { st.current.yaw = Math.atan2(b.x - a.x, b.z - a.z); }, [a, b]);
   return <group ref={ref}><Person kind={w.kind} motion={motion} /></group>;
 }
 
@@ -198,6 +227,10 @@ function TitleHero({ show }: { show: boolean }) {
         <group position={[p.x, 0.02, p.z]} rotation-y={Math.atan2(cop.x - p.x, cop.z - p.z)}><Person kind="waiter" clipsFrom="informant" idle="Idle" /></group>
       ); })()}
       <TitleFleer />
+      {/* a supporter in the crowd holding up a Zama placard, facing the camera */}
+      <group position={[H.x - H.dx * 2.6 + H.dz * 2.1, 0.02, H.z - H.dz * 2.6 - H.dx * 2.1]} rotation-y={Math.atan2(H.dx, H.dz) - 0.35}>
+        <Person kind="man" idle="Cheer" sign="/brand/zama-logo.png" />
+      </group>
     </group>
     </>
   );
@@ -277,6 +310,13 @@ function PoliceCar() {
   return <CarModel kind="hatch" livery="police" flashing={flashing} />;
 }
 
+/** Parked and circling cars stand where the getaway drives; the police clear the streets for the cinematics. */
+function ClearedForCinematics({ children }: { children: React.ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(() => { const cm = useGame.getState().camMode; if (ref.current) ref.current.visible = cm !== 'heist' && cm !== 'chase'; });
+  return <group ref={ref}>{children}</group>;
+}
+
 export function Npcs() {
   return (
     <group>
@@ -285,8 +325,9 @@ export function Npcs() {
       {WALKERS.map((w, i) => <Pedestrian key={i} w={w} />)}
       {MORE_WALKERS.map((w, i) => <Pedestrian key={'m' + i} w={w} />)}
       {LOOPS.map((l, i) => <TrafficCar key={i} loop={l} index={i} />)}
-      <RingCarsMount />
+      <ClearedForCinematics><RingCarsMount /></ClearedForCinematics>
       {RING_WALKERS.map((w, i) => <Pedestrian key={'r' + i} w={w} />)}
+      <ClearedForCinematics>
       <group position={[PARKED.police.x, 0, PARKED.police.z]} rotation-y={PARKED.police.heading}>
         <PoliceCar />
         <group position={[-1.9, 0.28, 1.2]} rotation-y={-Math.PI / 2}><Person kind="police" idle="LookAround" /></group>
@@ -297,6 +338,7 @@ export function Npcs() {
       {PARKED_CIVILIAN.map((c, i) => (
         <group key={i} position={[c.x, 0, c.z]} rotation-y={c.heading}><CarModel kind={c.kind} paint={c.kind === 'hatch' ? undefined : c.paint} /></group>
       ))}
+      </ClearedForCinematics>
     </group>
   );
 }

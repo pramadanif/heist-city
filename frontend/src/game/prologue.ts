@@ -1,11 +1,15 @@
+import voices from './voices.json';
 // The opening briefing on the bridge: why the heist happens. Timed lines drive both the scene
 // (who talks, which shot) and the subtitle overlay.
-export type Shot = 'establish' | 'walk' | 'boss' | 'thief' | 'wide' | 'crane';
+export type Shot = 'flyby' | 'airport' | 'convoy' | 'establish' | 'walk' | 'boss' | 'thief' | 'wide' | 'crane';
 export interface Line { who?: 'THE BOSS' | 'YOU'; text: string; shot: Shot; dur?: number }
 
 const SCRIPT: Line[] = [
-  { text: 'Paris · 11:47 PM', shot: 'establish', dur: 5 },
-  { text: 'Two hours after the gold disappeared', shot: 'walk', dur: 5.5 },
+  { text: 'Paris · 9:40 PM', shot: 'flyby', dur: 7 },
+  { text: 'A private cargo flight, no passengers', shot: 'airport', dur: 6.5 },
+  { text: 'Forty million euros in gold, driven into the city', shot: 'convoy', dur: 9.5 },
+  { text: '11:47 PM · the gold has vanished', shot: 'establish', dur: 5 },
+  { text: 'On the bridge, minutes later', shot: 'walk', dur: 5.5 },
   { who: 'THE BOSS', text: 'You’re late.', shot: 'boss' },
   { who: 'YOU', text: 'You said it couldn’t wait.', shot: 'thief' },
   { who: 'THE BOSS', text: 'Tonight the mayor’s friends emptied the city’s emergency fund. Forty million euros, in gold.', shot: 'boss' },
@@ -20,11 +24,14 @@ const SCRIPT: Line[] = [
   { who: 'THE BOSS', text: 'Then the police win. You have five minutes. Go.', shot: 'crane', dur: 4.6 },
 ];
 
-/** Lines with their start times; a line stays up long enough to read (about 15 characters a second). */
+/** Recorded dialogue, if generated (scripts/gen-voices.mjs): line index → clip length in seconds. */
+export const VOICE = voices as Record<string, number>;
+
+/** Lines with their start times; a line stays up long enough to read (about 15 characters a second) or to hear. */
 export const LINES = (() => {
   let t = 0;
-  return SCRIPT.map(l => {
-    const dur = l.dur ?? Math.max(2.4, 1.1 + l.text.length / 15);
+  return SCRIPT.map((l, i) => {
+    const dur = Math.max(l.dur ?? Math.max(2.4, 1.1 + l.text.length / 15), VOICE[i] ? VOICE[i] + 0.45 : 0);
     const out = { ...l, at: t, dur };
     t += dur;
     return out;

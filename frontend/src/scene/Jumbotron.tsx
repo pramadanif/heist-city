@@ -8,17 +8,18 @@ import { QUAY_X, RIVER_W, TITLE_HERO, cellCenter } from '../game/world';
 import { BRIDGE_Z } from './Landscape';
 import { focus } from '../game/runtime';
 import { useGame } from '../game/store';
+import { play } from '../game/audio';
 
 const W = 1024, H = 576, SLIDE = 5; // canvas pixels, seconds per slide
 const YELLOW = '#ffd208';
 
 type Slide = { kicker: string; title: string; body: string; say: string; logo?: boolean };
 const SLIDES: Slide[] = [
-  { kicker: '', title: '', body: 'Confidential by design', say: 'Zama. Confidential by design.', logo: true },
-  { kicker: 'Fully homomorphic encryption', title: 'Compute on encrypted data', body: 'Your data stays encrypted, even while it is being used.', say: 'With fully homomorphic encryption, your data stays encrypted, even while it is being computed.' },
-  { kicker: 'The Zama Protocol', title: 'Confidential smart contracts', body: 'Private balances, sealed bids, hidden game state. On public blockchains.', say: 'The Zama Protocol brings confidential smart contracts to public blockchains.' },
-  { kicker: 'Tonight in Paris', title: 'The gold is encrypted onchain', body: 'Nobody can read it. Not the police. Not even the deployer.', say: 'Tonight, the gold and the roadblocks are encrypted onchain. Nobody can read them.' },
-  { kicker: 'Build with Zama', title: 'docs.zama.ai', body: 'Solidity + FHE. No cryptography PhD required.', say: 'Build your own confidential apps with Zama. Read the docs at docs dot zama dot ai.', logo: true },
+  { kicker: '', title: '', body: 'Confidential by design', say: 'Zama. Confidential, by design.', logo: true },
+  { kicker: 'Fully homomorphic encryption', title: 'Compute on encrypted data', body: 'Your data stays encrypted, even while it is being used.', say: 'Imagine using your data… without ever revealing it. With fully homomorphic encryption, it stays encrypted, even while it’s being used.' },
+  { kicker: 'The Zama Protocol', title: 'Confidential smart contracts', body: 'Private balances, sealed bids, hidden game state. On public blockchains.', say: 'Private balances. Sealed bids. Hidden game moves. All on a public blockchain.' },
+  { kicker: 'Tonight in Paris', title: 'The gold is encrypted onchain', body: 'Nobody can read it. Not the police. Not even the deployer.', say: 'Tonight, even the police can’t see where the gold is.' },
+  { kicker: 'Build with Zama', title: 'docs.zama.ai', body: 'Solidity + FHE. No cryptography PhD required.', say: 'Build it yourself, at docs dot zama dot ai. Zama.', logo: true },
 ];
 const TICKER = '   POWERED BY ZAMA  ·  FULLY HOMOMORPHIC ENCRYPTION  ·  CONFIDENTIAL BY DEFAULT  ·  ENCRYPTED ONCHAIN, VERIFIABLE BY ANYONE  ·  DOCS.ZAMA.AI  ·';
 
@@ -115,13 +116,24 @@ export function Jumbotron() {
       slideRef.current = i;
       const f = focus(), d = Math.min(...sites.map(p => Math.hypot(f.x - p.x, f.z - p.z)));
       const playing = st.phase === 'explore' && st.camMode === 'follow' && !st.muted;
-      if (playing && d < 55 && i === 0 && t - spoken.current > 60 && 'speechSynthesis' in window) {
+      if (playing && d < 55 && i === 0 && t - spoken.current > 60) {
         spoken.current = t;
+        const vol = Math.max(0.3, 1 - d / 60);
+        // the recorded spot (scripts/gen-voices.mjs); the browser's own voice only if it is missing
+        if (play('zama_spot', { vol: vol * 0.9 }) || !('speechSynthesis' in window)) return;
         speechSynthesis.cancel();
-        SLIDES.forEach(sl => {
-          const u = new SpeechSynthesisUtterance(sl.say);
-          u.lang = 'en-US'; u.rate = 1.02; u.pitch = 0.95; u.volume = Math.max(0.25, 1 - d / 60);
-          speechSynthesis.speak(u);
+        const voice = bestVoice();
+        SLIDES.forEach((sl, n) => {
+          // short sentences with a breath in between read like a spot, not a list
+          sl.say.split(/(?<=[.?!…])\s+/).forEach((line, j) => {
+            const u = new SpeechSynthesisUtterance(line);
+            if (voice) u.voice = voice;
+            u.lang = voice?.lang ?? 'en-US'; u.volume = vol;
+            u.rate = voice && /natural|neural|premium|enhanced|online/i.test(voice.name) ? 1 : 0.94;
+            u.pitch = n === 0 || n === SLIDES.length - 1 ? 0.9 : 1;
+            speechSynthesis.speak(u);
+            if (j === 0 && n < SLIDES.length - 1) { const gap = new SpeechSynthesisUtterance(' '); gap.volume = 0; gap.rate = 0.5; speechSynthesis.speak(gap); }
+          });
         });
       }
     }
@@ -174,3 +186,17 @@ function SITES() {
   out.push({ x: qx, y: 0, z: qz, yaw: Math.atan2(-80 - qx, BRIDGE_Z - qz), width: 11, legH: 7.5, mast: true });
   return out;
 }
+
+/**
+ * The most natural English voice the browser offers: neural "Natural"/"Online" voices (Edge, Windows),
+ * Apple "Premium"/"Enhanced" voices, then Google's, then any English voice.
+ */
+function bestVoice(): SpeechSynthesisVoice | null {
+  const all = speechSynthesis.getVoices().filter(v => /^en(-|_)/i.test(v.lang));
+  const rank = (v: SpeechSynthesisVoice) =>
+    /natural|neural/i.test(v.name) ? 0 : /premium/i.test(v.name) ? 1 : /enhanced/i.test(v.name) ? 2 : /online/i.test(v.name) ? 3
+    : /google (us|uk) english/i.test(v.name) ? 4 : /^(ava|samantha|allison|zoe|evan|nathan|serena|daniel)\b/i.test(v.name) ? 5 : /en-us/i.test(v.lang) ? 7 : 8;
+  return all.sort((a, b) => rank(a) - rank(b))[0] ?? null;
+}
+// voices load asynchronously in Chrome; ask early so the list is ready when the screen first speaks
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) speechSynthesis.getVoices();

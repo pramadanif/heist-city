@@ -10,8 +10,8 @@ export const REVEAL = {
   get lockStart() { return this.heist + this.chase + 1.7; },
   lockGap: 0.28,
   get rbStart() { return this.lockStart + 8 * this.lockGap + 0.45; },
-  rbGap: 0.4,
-  get routeStart() { return this.rbStart + 3 * this.rbGap + 0.5; },
+  rbGap: 0.3,
+  get routeStart() { return this.rbStart + 6 * this.rbGap + 0.5; }, // room for the roadblocks the player's actions added
   segDur: 0.42,
   tail: 1.4,
 };

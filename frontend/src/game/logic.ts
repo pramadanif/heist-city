@@ -2,7 +2,8 @@
 // browser can re-verify a finalized round and the planner can reason over decrypted tips.
 import { EXITS, VAULTS, exitAt, cellOf, idx } from './world';
 
-export type Heat = 'HOT' | 'WARM' | 'COLD';
+/** What a scan says: the gold is near (within 3 blocks) or far. One comparison on ciphertext, about one bit. */
+export type Heat = 'NEAR' | 'FAR';
 export interface Ping { r: number; c: number; result: Heat }
 export type Intel =
   | { kind: 'bartender'; answer: boolean }
@@ -11,7 +12,8 @@ export type Intel =
 export type Outcome = 'escape' | 'busted' | 'empty';
 
 export const manh = (r1: number, c1: number, r2: number, c2: number) => Math.abs(r1 - r2) + Math.abs(c1 - c2);
-export const bucket = (d: number): Heat => (d <= 2 ? 'HOT' : d <= 4 ? 'WARM' : 'COLD');
+export const NEAR_BLOCKS = 3;
+export const bucket = (d: number): Heat => (d <= NEAR_BLOCKS ? 'NEAR' : 'FAR');
 
 export function pingResult(r: number, c: number, gold: number): Heat {
   const v = VAULTS[gold];

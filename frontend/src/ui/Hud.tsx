@@ -16,9 +16,8 @@ function MapKey() {
   return (
     <ul className="map-key" aria-label="Map legend">
       <li className="h">Scan areas</li>
-      <li><i style={{ background: '#ff5d73' }} />Hot <em>gold ≤ 2 blocks</em></li>
-      <li><i style={{ background: '#ffa24a' }} />Warm <em>3–4 blocks</em></li>
-      <li><i style={{ background: '#7cc8ff' }} />Cold <em>5+ blocks</em></li>
+      <li><i style={{ background: '#ff5d73' }} />Near <em>gold ≤ 3 blocks</em></li>
+      <li><i style={{ background: '#7cc8ff' }} />Far <em>4+ blocks</em></li>
       <li className="h">Symbols</li>
       <li><i className="sq" />Target</li>
       <li><i className="dot" style={{ background: '#8fb4ee' }} />Exit</li>
@@ -122,15 +121,16 @@ export function Hud() {
       <div className="hud-tr">
         <Clock />
         <div className="money">€{g.cash.toLocaleString('en-US')}</div>
-        <div className="heat" title="Public transaction count. The cop can see that you acted, never what you asked.">
-          {[0, 1, 2, 3, 4].map(i => <SirenIcon key={i} on={i < g.heat} />)}
+        {/* the police see every scan, tip and sighting on the public chain and seal one more roadblock each time */}
+        <div className="heat" title="Roadblocks the police have sealed. They see that you acted, never what you learned. Every scan, tip or patrol sighting adds one.">
+          <SirenIcon on /> <b key={g.roadblocks} className="rb-count">{g.roadblocks}</b> <span>roadblocks sealed</span>
         </div>
       </div>
       <button className="gadget" onClick={() => doAction('KeyQ')} disabled={pingsLeft <= 0 || g.phase !== 'explore'} aria-label="Scanner ping">
         <RadarIcon />
         <span className="pips">{[0, 1, 2].map(i => <i key={i} className={i < pingsLeft ? 'on' : ''} />)}</span>
         <kbd>Q</kbd>
-        <span className="gadget-label">{pingsLeft} scan{pingsLeft === 1 ? '' : 's'} left</span>
+        <span className="gadget-label">{pingsLeft} scan{pingsLeft === 1 ? '' : 's'} left · +1 roadblock each</span>
       </button>
       <button className="quality" onClick={() => g.setQuality(g.quality === 'low' ? 'medium' : g.quality === 'medium' ? 'high' : 'low')} title="Graphics quality">
         Graphics: {g.quality === 'low' ? 'Low' : g.quality === 'medium' ? 'Medium' : 'High'}
@@ -148,7 +148,7 @@ export function Hud() {
       <aside className="intel panel">
         <div className="sealed">
           <div><span>Gold target</span><span className="h">{g.sealed ? <><LockIcon /> {short(g.client.handles.gold)}</> : 'sealing…'}</span></div>
-          <div><span>3 roadblocks</span><span className="h">{g.sealed ? <><LockIcon /> {short(g.client.handles.roadblocks[0])} +2</> : 'sealing…'}</span></div>
+          <div><span>{g.roadblocks} roadblocks</span><span className="h">{g.sealed ? <><LockIcon /> {short(g.client.handles.roadblocks[0])} +{g.roadblocks - 1}</> : 'sealing…'}</span></div>
         </div>
         <ol>
           {g.log.length === 0 && <li className="empty">Scan a target (Q) or talk to an informant (E). Only you can read the answers.</li>}

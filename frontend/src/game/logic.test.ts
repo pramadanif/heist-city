@@ -6,17 +6,16 @@ const BANK = 0; // A6
 const bankRoute = [idx(4, 0)]; // A5 is the Bridge exit, right next to the bank
 
 describe('ping buckets', () => {
-  it('maps distances to hot, warm and cold', () => {
-    expect(bucket(0)).toBe('HOT');
-    expect(bucket(2)).toBe('HOT');
-    expect(bucket(3)).toBe('WARM');
-    expect(bucket(4)).toBe('WARM');
-    expect(bucket(5)).toBe('COLD');
+  it('maps distances to near (within 3 blocks) and far', () => {
+    expect(bucket(0)).toBe('NEAR');
+    expect(bucket(3)).toBe('NEAR');
+    expect(bucket(4)).toBe('FAR');
+    expect(bucket(9)).toBe('FAR');
   });
   it('measures from the gold vault', () => {
     const v = VAULTS[BANK];
-    expect(pingResult(v.r, v.c, BANK)).toBe('HOT');
-    expect(pingResult(0, 7, BANK)).toBe('COLD');
+    expect(pingResult(v.r, v.c, BANK)).toBe('NEAR');
+    expect(pingResult(0, 7, BANK)).toBe('FAR');
   });
 });
 
@@ -63,7 +62,7 @@ describe('informants and deduction', () => {
     expect(informantAnswer('kid', 0, [idx(4, 1)], pier)).toBe(true);
   });
   it('rules out vaults that contradict decrypted tips', () => {
-    const pings = [{ r: 5, c: 0, result: 'HOT' as const }];
+    const pings = [{ r: 5, c: 0, result: 'NEAR' as const }, { r: 7, c: 0, result: 'NEAR' as const }];
     expect(vaultFeasible(BANK, pings, [])).toBe(true);
     expect(vaultFeasible(1, pings, [])).toBe(false);
     expect(vaultFeasible(BANK, [], [{ kind: 'bartender', answer: true }])).toBe(false);

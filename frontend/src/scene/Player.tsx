@@ -60,7 +60,7 @@ export function Player() {
       rt.camPitch = Math.max(0.04, Math.min(0.95, rt.camPitch + dy * 0.0024));
       rt.lastDrag = performance.now() / 1000;
     };
-    const canLook = () => { const g = useGame.getState(); return g.phase === 'explore' && g.camMode === 'follow' && !g.planOpen && !g.mapOpen && !g.dialog; };
+    const canLook = () => { const g = useGame.getState(); return g.phase === 'explore' && g.camMode === 'follow' && !g.planOpen && !g.mapOpen && !g.dialog && g.lockOpen === null && !g.casebookOpen; };
     const down = (e: PointerEvent) => {
       if (e.pointerType === 'mouse') {
         if (e.button === 0 && canLook() && document.pointerLockElement !== el) el.requestPointerLock?.();
@@ -76,7 +76,7 @@ export function Player() {
     };
     const up = () => { drag = null; };
     // release the cursor whenever a menu opens
-    const unsub = useGame.subscribe(s => { if (!(s.phase === 'explore' && s.camMode === 'follow' && !s.planOpen && !s.mapOpen && !s.dialog) && document.pointerLockElement === el) document.exitPointerLock(); });
+    const unsub = useGame.subscribe(s => { if (!(s.phase === 'explore' && s.camMode === 'follow' && !s.planOpen && !s.mapOpen && !s.dialog && s.lockOpen === null && !s.casebookOpen) && document.pointerLockElement === el) document.exitPointerLock(); });
     const wheel = (e: WheelEvent) => { rt.camDist = Math.max(3.5, Math.min(14, rt.camDist + e.deltaY * 0.006)); };
     el.addEventListener('pointerdown', down); addEventListener('pointermove', move); addEventListener('pointerup', up);
     el.addEventListener('wheel', wheel, { passive: true });
@@ -86,7 +86,7 @@ export function Player() {
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const g = useGame.getState();
-    const active = g.phase === 'explore' && !g.planOpen && !g.mapOpen && !g.dialog && g.camMode === 'follow';
+    const active = g.phase === 'explore' && !g.planOpen && !g.mapOpen && !g.dialog && g.lockOpen === null && !g.casebookOpen && g.camMode === 'follow';
     const { x: ax, y: ay } = active ? axis() : { x: 0, y: 0 };
 
     if (rt.mode === 'walk') {
@@ -166,10 +166,15 @@ export function Player() {
       near.npc = null;
       if (rt.mode === 'walk') for (const i of INFORMANTS) if (Math.hypot(i.x - rt.px, i.z - rt.pz) < 3.4) near.npc = i.id;
       const inf = INFORMANTS.find(i => i.id === near.npc);
+      // on foot at a target's door: its vault lock can be tried
+      near.vault = null;
+      if (rt.mode === 'walk') VAULTS.forEach((v, i) => { const d = vaultDoor(v); if (Math.hypot(d.x - rt.px, d.z - rt.pz) < 4.5 && !g.lockedOut.includes(i)) near.vault = i; });
+      const lockV = near.vault !== null ? VAULTS[near.vault] : null;
       // standing at a target's door: offer the scan right there
       const fp = rt.mode === 'drive' ? { x: rt.cx, z: rt.cz } : { x: rt.px, z: rt.pz };
       const atTarget = g.pings.length < 3 ? VAULTS.find(v => { const d = vaultDoor(v); return Math.hypot(d.x - fp.x, d.z - fp.z) < 7 && !g.pings.some(p => p.r === v.r && p.c === v.c); }) : undefined;
       const prompt = inf ? `E|Talk to ${inf.name}, ${inf.role.toLowerCase()}`
+        : lockV ? (g.cracked.includes(near.vault!) ? `E|${lockV.name}: safe open` : `E|Open the safe at ${lockV.name}`)
         : atTarget ? `Q|Scan ${atTarget.name}`
         : near.car ? 'F|Get in the car'
         : rt.mode === 'drive' && Math.abs(rt.cv) < 4 ? 'F|Get out' : null;

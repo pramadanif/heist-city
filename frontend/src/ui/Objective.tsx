@@ -6,7 +6,7 @@ import { vaultFeasible } from '../game/logic';
 import { VAULTS } from '../game/world';
 import { SuspectStrip } from './Casebook';
 
-const STAGES = ['Find the gold', 'Plan the getaway', 'Crack & escape'];
+const STAGES = ['Find the gold', 'Open the safe', 'Plan the getaway'];
 
 /** Top-centre objective: where the job stands, what to do now and how far the gold line runs. */
 export function ObjectiveBanner() {
@@ -24,8 +24,8 @@ export function ObjectiveBanner() {
     return () => cancelAnimationFrame(raf);
   }, []);
   const o = objective(g);
-  if (!o || g.tutorial || g.stepper || g.phoneOpen || g.planOpen || g.mapOpen || g.dialog || g.camMode !== 'follow') return null;
-  const stage = o.keys === 'M' ? 1 : 0;
+  if (!o || g.tutorial || g.stepper || g.phoneOpen || g.planOpen || g.mapOpen || g.dialog || g.lockOpen !== null || g.casebookOpen || g.camMode !== 'follow') return null;
+  const stage = o.keys === 'M' ? 2 : o.title === 'Open the safe' ? 1 : 0;
   return (
     <div className="objective" role="status" aria-live="polite" key={o.title}>
       <ol className="obj-stages">

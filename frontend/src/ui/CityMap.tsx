@@ -59,7 +59,7 @@ export function CityMap() {
         ctx.fillStyle = '#ffffff'; ctx.font = '700 6px "Barlow Condensed", sans-serif'; ctx.fillText(v.short, p.x, p.z - 2.5);
         const ping = st.pings.find(q => q.r === v.r && q.c === v.c);
         ctx.font = '600 5.4px "Barlow Condensed", sans-serif';
-        ctx.fillStyle = ping ? (ping.result === 'HOT' ? '#ff6a4d' : ping.result === 'WARM' ? '#ffb04a' : '#8fb4ee') : 'rgba(255,255,255,.6)';
+        ctx.fillStyle = ping ? (ping.result === 'NEAR' ? '#ff6a4d' : '#8fb4ee') : 'rgba(255,255,255,.6)';
         ctx.fillText(ping ? ping.result : possible ? 'TARGET' : 'RULED OUT', p.x, p.z + 5);
         ctx.globalAlpha = 1;
       });

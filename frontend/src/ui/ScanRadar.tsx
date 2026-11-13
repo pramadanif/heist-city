@@ -7,7 +7,7 @@ import { scanBand, vaultStatus } from '../game/clues';
 import type { Heat } from '../game/logic';
 import { COLS, VAULTS, cname } from '../game/world';
 
-const SAYS: Record<Heat, string> = { HOT: 'Gold within 2 blocks', WARM: 'Gold 3 to 4 blocks away', COLD: 'Gold 5 or more blocks away' };
+const SAYS: Record<Heat, string> = { NEAR: 'Gold within 3 blocks', FAR: 'Gold 4 or more blocks away' };
 const CELL = 30, PAD = 18;
 
 export function ScanRadar() {

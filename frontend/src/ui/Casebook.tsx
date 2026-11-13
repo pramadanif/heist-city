@@ -4,8 +4,9 @@ import { useGame } from '../game/store';
 import { INFORMANT_NAMES, vaultStatus } from '../game/clues';
 import { EXITS, INFORMANTS, VAULTS, cname } from '../game/world';
 import { LockIcon } from './icons';
+import { LOCK } from '../game/lock';
 
-const SAYS = { HOT: 'gold within 2 blocks', WARM: 'gold 3 to 4 blocks away', COLD: 'gold 5 or more blocks away' } as const;
+const SAYS = { NEAR: 'gold within 3 blocks', FAR: 'gold 4 or more blocks away' } as const;
 
 /** The eight suspects as a strip under the objective: lit while possible, struck through once ruled out. */
 export function SuspectStrip() {
@@ -53,6 +54,7 @@ export function Casebook() {
                 <article key={v.short} className={`cb-card ${st[i].possible ? (left === 1 ? 'last' : 'live') : 'dead'}`}>
                   <header><i style={{ background: v.neon }} /><b>{v.name}</b><small>{cname(v.r, v.c)}</small></header>
                   <p>{st[i].reason}</p>
+                  <p className="cb-lock">{g.cracked.includes(i) ? 'Safe: open' : g.lockedOut.includes(i) ? 'Safe: locked for good' : g.lockTries[i]?.length ? `Safe: ${g.lockTries[i].length} of ${LOCK.tries} guesses used` : 'Safe: not tried'}</p>
                   {!st[i].possible && <span className="cb-stamp">Ruled out</span>}
                   {st[i].possible && left === 1 && <span className="cb-stamp gold">The gold is here</span>}
                 </article>

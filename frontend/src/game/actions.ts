@@ -5,7 +5,7 @@ import { CELL, INFORMANTS, N } from './world';
 import { sfx } from './sfx';
 import { prologue } from './prologue';
 
-export const near = { car: false, npc: null as string | null };
+export const near = { car: false, npc: null as string | null, vault: null as number | null };
 export const camShake = { v: 0 };
 
 export function currentCell() {
@@ -23,13 +23,17 @@ export function doAction(code: string) {
   if (g.phase === 'reveal') { if (code === 'Enter' || code === 'Escape' || code === 'Space') g.skipReveal(); return; }
   // on the result screen, R (or Enter) plays again
   if (g.resultOpen) { if (code === 'KeyR' || code === 'Enter') g.playAgain(); return; }
+  if (g.lockOpen !== null) { if (code === 'Escape') g.set({ lockOpen: null }); return; } // the lock panel takes its own keys
   if (g.casebookOpen) { if (code === 'KeyC' || code === 'Escape' || code === 'Enter') g.set({ casebookOpen: false }); return; }
   if (code === 'Escape') { g.closeOverlays(); return; }
   if (g.mapOpen) { if (code === 'KeyM' || code === 'Tab' || code === 'Escape' || code === 'Enter') g.closeMap(); return; }
   if (g.phase !== 'explore' || g.planOpen || g.dialog) return;
   switch (code) {
     case 'KeyQ': { const { r, c } = currentCell(); g.ping(r, c); break; }
-    case 'KeyE': if (near.npc && rt.mode === 'walk') g.set({ dialog: near.npc }); break;
+    case 'KeyE':
+      if (near.npc && rt.mode === 'walk') g.set({ dialog: near.npc });
+      else if (near.vault !== null && rt.mode === 'walk') g.openLock(near.vault);
+      break;
     case 'KeyF': toggleCar(); break;
     case 'KeyM': case 'Tab': g.openMap(); break;
     case 'KeyP': g.openPhone(); break;

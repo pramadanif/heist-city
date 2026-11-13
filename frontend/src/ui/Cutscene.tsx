@@ -17,7 +17,7 @@ export function CutsceneOverlay() {
     if (!show || !rev) return;
     const gold = rev.target === rev.gold, v = VAULTS[rev.target], plan = chasePlan(rev);
     const beats: [number, string, string, string][] = [
-      [0.2, v.name, 'Cracking the door', 'Your encrypted plan picked this target. The lock opens for you alone.'],
+      [0.2, v.name, 'Opening the safe', 'You cracked its code. Your encrypted plan picked this target.'],
       [1.5, 'Alarm', 'The alarm is ringing', 'The whole quarter heard that. Grab what you can.'],
       [2.4, gold ? 'Jackpot' : 'Nothing here', gold ? 'Gold secured' : 'Nothing in the safe', gold ? 'Eight bars into the boot. Now get out of the city.' : 'The gold was somewhere else. Get out before the police close in.'],
       [5.3, 'Getaway', 'Floor it', 'The police are already coming. The city now checks your encrypted route against the sealed roadblocks.'],

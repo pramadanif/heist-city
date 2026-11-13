@@ -2,6 +2,7 @@ import { LoadingScreen } from './ui/Loading';
 import { Phone } from './ui/Phone';
 import { CutsceneOverlay, SkipReveal } from './ui/Cutscene';
 import { Casebook } from './ui/Casebook';
+import { LockCracker } from './ui/LockCracker';
 import { CityMap } from './ui/CityMap';
 import { PrologueOverlay } from './ui/PrologueOverlay';
 import { TutorialCoach } from './ui/Tutorial';
@@ -20,6 +21,7 @@ export default function App() {
       <InformantDialog />
       <ResultPanel />
       <Casebook />
+      <LockCracker />
       <SkipReveal />
       <Phone />
       <CutsceneOverlay />

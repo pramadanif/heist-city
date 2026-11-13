@@ -17,7 +17,7 @@ export const TUTORIAL: TutStep[] = [
     mark: { x: bank.x - 12.5, z: bank.z - 2 }, done: () => Math.hypot(rt.px - (bank.x - 12.5), rt.pz - (bank.z - 2)) < 3.5 },
   { title: 'Scan for the gold', text: 'Ping your scanner. Your position is encrypted, the distance to the gold is computed on ciphertext, and only you can read the answer.', keys: 'Q',
     done: s => s.pings.length > 0 },
-  { title: 'Ask an informant', text: 'Hot means the gold is within two blocks. Now talk to Pip, choose the Bridge exit and pay him. He checks the encrypted roadblocks for you.', keys: 'E',
+  { title: 'Ask an informant', text: 'Near means the gold is within three blocks. Now talk to Pip, choose the Bridge exit and pay him. He checks the encrypted roadblocks for you.', keys: 'E',
     mark: { x: pip.x - 1.6, z: pip.z }, done: s => s.askedInformants.includes('kid') },
   { title: 'Open the plan', text: 'The Bridge is clear. Open the map with M, then press Plan the heist.', keys: 'M',
     done: s => s.planOpen || s.target !== null },

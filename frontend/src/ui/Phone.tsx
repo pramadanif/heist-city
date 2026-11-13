@@ -31,6 +31,7 @@ export function Phone() {
   ] : [
     'The gold was moved tonight. It sits in one of eight targets in this quarter: a bank, a casino, shops, a hotel, a museum.',
     'The city sealed which one onchain, encrypted. The police set three roadblocks the same way. Nobody can read them, not even the cops.',
+    'Careful. Every scan and every tip is a public transaction. The police see you acted and seal another roadblock. Patrols too, if they catch you speeding.',
     'Your scanner and my informants still work. Only you can read what they tell you. Don’t get caught.',
   ];
   const cardAt = 0.3 + msgs.length * STEP;
@@ -69,7 +70,7 @@ export function Phone() {
               <div className="job-top"><span>The job</span><em>{g.tutorial ? 'Training' : 'Solo heist'}</em></div>
               <div className="job-stats">
                 <div><b>8</b><small>targets</small></div>
-                <div><b>3</b><small>roadblocks</small></div>
+                <div><b>3+</b><small>roadblocks</small></div>
                 <div><b>{g.tutorial ? '∞' : '5:00'}</b><small>clock</small></div>
               </div>
               <div className="job-seal"><LockIcon /> Gold and roadblocks sealed onchain</div>

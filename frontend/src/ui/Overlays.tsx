@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useGame } from '../game/store';
 import { informantById } from '../game/actions';
-import { cellRisk, nextCells, routeValid, suggestRoute, vaultFeasible, MAX_ROUTE } from '../game/logic';
+import { cellRisk, nextCells, routeValid, vaultFeasible, MAX_ROUTE } from '../game/logic';
 import { EXITS, VAULTS, cellOf, cname, exitAt, vaultAt } from '../game/world';
 import { short } from '../web3/heistClient';
 import { sfx } from '../game/sfx';
@@ -61,7 +61,7 @@ export function StartScreen() {
           <div className="title-page">
             <h2>How to play</h2>
             <p>The gold is in one of eight targets and three police roadblocks are hidden in the streets. The city sealed both onchain, encrypted. Nobody can read them.</p>
-            <p>Walk or drive around. Ping the scanner to learn whether the gold is hot or cold, and pay informants for tips. Only you can decrypt the answers.</p>
+            <p>Walk or drive around. Scan to learn whether the gold is near (within 3 blocks) or far, and pay informants for tips. Careful: the police see every scan and tip on the public chain, and seal one more roadblock each time. Only you can decrypt the answers.</p>
             <p>Pick a target, draw your getaway route and pull the heist. The outcome is computed while still encrypted, then every secret is revealed.</p>
             <dl className="title-keys">
               <dt>W A S D</dt><dd>Move</dd><dt>Shift</dt><dd>Run</dd><dt>F</dt><dd>Car</dd>
@@ -193,6 +193,9 @@ export function PlanBoard() {
 
   const click = (i: number) => {
     const { r, c } = cellOf(i); const vi = vaultAt(r, c);
+    const notOpen = (v: number) => !g.cracked.includes(v);
+    const lockMsg = (v: number) => g.lockedOut.includes(v) ? `The safe at ${VAULTS[v].name} is locked for good. Pick another target.` : `Open the safe at ${VAULTS[v].name} first: walk to its door and press E.`;
+    if (vi >= 0 && notOpen(vi) && (target === null || route.length === 0)) { g.showToast(lockMsg(vi), 3400); return; }
     if (target === null) { if (vi >= 0) { g.setPlan(vi, []); sfx.step(); } else g.showToast('Pick a target first.'); return; }
     if (vi === target && route.length === 0) { g.setPlan(null, []); return; }
     if (route.length && route[route.length - 1] === i) { g.setPlan(target, route.slice(0, -1)); return; }
@@ -214,7 +217,7 @@ export function PlanBoard() {
                 const { r, c } = cellOf(i); const vi = vaultAt(r, c), ei = exitAt(r, c);
                 const cls = ['cell', cellRisk(r, c, intel)];
                 if (g.tutorial && ((g.tutStep === 5 && i === 5 * 8) || (g.tutStep === 6 && i === 4 * 8))) cls.push('tut');
-                if (vi >= 0) { cls.push('vault'); if (!feasible[vi]) cls.push('ruled'); if (target === vi) cls.push('target'); }
+                if (vi >= 0) { cls.push('vault'); if (!feasible[vi]) cls.push('ruled'); if (target === vi) cls.push('target'); cls.push(g.cracked.includes(vi) ? 'opened' : g.lockedOut.includes(vi) ? 'sealedv' : 'shut'); }
                 if (ei >= 0) cls.push('exit');
                 const ri = route.indexOf(i); if (ri >= 0) cls.push('route');
                 if (next.includes(i)) cls.push('next');
@@ -222,7 +225,7 @@ export function PlanBoard() {
                 return (
                   <button key={i} className={cls.join(' ')} onClick={() => click(i)} aria-label={`${cname(r, c)}${vi >= 0 ? ' ' + VAULTS[vi].name : ''}${ei >= 0 ? ' exit ' + EXITS[ei].name : ''}`}>
                     <span className="cn">{cname(r, c)}</span>
-                    {vi >= 0 && <span className="stack"><LockIcon /><span className="vn">{VAULTS[vi].short}</span></span>}
+                    {vi >= 0 && <span className="stack"><LockIcon open={g.cracked.includes(vi)} /><span className="vn">{VAULTS[vi].short}</span></span>}
                     {ei >= 0 && <span className="et">{EXITS[ei].name.toUpperCase()}</span>}
                     {ri >= 0 && <span className="ri">{ri + 1}</span>}
                     {pg && <i className={`pm ${pg.result}`}>{pg.result[0]}</i>}
@@ -231,7 +234,7 @@ export function PlanBoard() {
               })}
             </div>
             <div className="legend">
-              <span><i className="lg hot" />Hot ping</span><span><i className="lg warm" />Warm</span><span><i className="lg cold" />Cold</span>
+              <span><i className="lg hot" />Near scan</span><span><i className="lg cold" />Far scan</span>
               <span><i className="lg risky" />Roadblock risk</span><span><i className="lg safe" />Clear, per your tips</span><span><i className="lg exit" />Exit</span>
             </div>
           </div>
@@ -239,11 +242,13 @@ export function PlanBoard() {
             <section>
               <h3><span className="n">1</span>Pick the target</h3>
               <p>{pings.length || intel.length ? `Worked out in your browser from your decrypted tips. ${left} of 8 targets still fit:` : 'No tips yet, so all 8 targets are possible. Ping or ask an informant to narrow it down.'}</p>
-              <div className="chips">{VAULTS.map((v, i) => <span key={v.short} className={`chip ${feasible[i] ? 'ok' : 'no'}`}>{v.short}</span>)}</div>
+              <div className="chips">{VAULTS.map((v, i) => <span key={v.short} className={`chip ${feasible[i] ? 'ok' : 'no'} ${g.cracked.includes(i) ? 'opened' : ''}`}>{g.cracked.includes(i) ? '🔓 ' : ''}{v.short}</span>)}</div>
+              <p className="plan-warn">{g.cracked.length ? `Safes open: ${g.cracked.map(i => VAULTS[i].short).join(', ')}. Only these can be hit.` : 'No safe open yet. Walk to a target\'s door and press E to guess its code.'}</p>
             </section>
             <section>
               <h3><span className="n">2</span>Draw the escape route</h3>
               <p>Click a glowing cell next to the target, then step cell by cell to any exit. Up to {MAX_ROUTE} cells. Click the last cell again to undo it.</p>
+              <p className="plan-warn">The police have sealed <b>{g.roadblocks}</b> roadblocks somewhere on this grid. Steer around the streets your tips marked risky: one wrong cell and you are caught.</p>
               <p className="mono routeinfo">
                 {target === null ? 'Choose a target on the board first.'
                   : !L ? `Start next to ${VAULTS[target].short} (${cname(VAULTS[target].r, VAULTS[target].c)}).`
@@ -252,7 +257,6 @@ export function PlanBoard() {
               <div className="row">
                 <button className="btn" onClick={() => (L ? g.setPlan(target, route.slice(0, -1)) : g.setPlan(null, []))}>Undo step</button>
                 <button className="btn" onClick={() => g.setPlan(target, [])}>Clear route</button>
-                <button className="btn suggest" disabled={target === null} onClick={() => target !== null && g.setPlan(target, suggestRoute(target, intel))}>Suggest safe route</button>
               </div>
             </section>
             <section>

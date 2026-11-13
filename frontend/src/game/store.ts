@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { MockHeistClient, type HeistClient, type Revealed, type Step } from '../web3/heistClient';
 import { cellRisk, type Intel, type Ping } from './logic';
 import { INFORMANT_NAMES, possibleVaults } from './clues';
+import { LOCK, type Attempt, type Code } from './lock';
 import { resetRuntime, rt } from './runtime';
 import { idx } from './world';
 import { sfx } from './sfx';
@@ -22,6 +23,8 @@ interface GameState {
   client: HeistClient;
   cash: number;
   heat: number;
+  /** how many roadblocks the police have sealed: public (anyone can count the transactions), their cells are not */
+  roadblocks: number;
   startedAt: number;
   pings: Ping[];
   intel: Intel[];
@@ -38,6 +41,11 @@ interface GameState {
   mapOpen: boolean;
   mapIntro: boolean;
   dialog: string | null;
+  /** vault locks: targets cracked (only these can be hit), guesses so far, locks sealed by their alarm, and the open one */
+  cracked: number[];
+  lockTries: Record<number, Attempt[]>;
+  lockedOut: number[];
+  lockOpen: number | null;
   /** the casebook (C): every target with why it is still possible or ruled out, and every clue */
   casebookOpen: boolean;
   lastClue: ClueNews | null;
@@ -61,6 +69,10 @@ interface GameState {
   endPrologue: () => Promise<void>;
   ping: (r: number, c: number) => Promise<void>;
   ask: (kind: Intel['kind'], exit: number) => Promise<boolean | null>;
+  openLock: (vault: number) => void;
+  tryLock: (guess: Code) => Promise<void>;
+  /** a patrol saw the player speeding or loitering: one more sealed roadblock */
+  spotted: (why: string) => Promise<void>;
   commit: () => Promise<void>;
   finishReveal: () => void;
   /** jump past the getaway cinematics straight to the result */
@@ -82,7 +94,8 @@ let stepQueue: Promise<void> = Promise.resolve();
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let logId = 0;
 let mapShown = false;
-let prologueSeen = false; // the briefing plays once per session; replays go straight to the city
+let prologueSeen = false;
+let spottedUntil = 0; // the briefing plays once per session; replays go straight to the city
 
 export const useGame = create<GameState>((set, get) => {
   const runSteps = (title: string, steps: Step[]) => {
@@ -113,10 +126,11 @@ export const useGame = create<GameState>((set, get) => {
 
   return {
     phase: 'start', camMode: 'orbit', client: new MockHeistClient(),
-    cash: 1500, heat: 0, startedAt: 0,
+    cash: 1500, heat: 0, roadblocks: 3, startedAt: 0,
     pings: [], intel: [], log: [], askedInformants: [],
     target: null, route: [], sealed: false,
     stepper: null, toast: null, prompt: null, planOpen: false, mapOpen: false, mapIntro: false, dialog: null, casebookOpen: false, lastClue: null, timeAtCommit: 0,
+    cracked: [], lockTries: {}, lockedOut: [], lockOpen: null,
     revealed: null, resultOpen: false, muted: false, busy: false, quality: savedQuality, ready: false, phoneOpen: false, tutorial: false, tutStep: 0,
     openPhone: () => { const s = get(); if (s.phase === 'explore' && !s.planOpen && !s.dialog && s.camMode === 'follow') set({ phoneOpen: true, camMode: 'phone' }); },
     closePhone: () => {
@@ -143,9 +157,11 @@ export const useGame = create<GameState>((set, get) => {
       const brief = !opts.tutorial && !prologueSeen;
       prologueSeen = prologueSeen || brief;
       set({
-        client, phase: 'explore', camMode: brief ? 'prologue' : 'switch', cash: 1500, heat: 0, startedAt: performance.now(),
+        client, phase: 'explore', camMode: brief ? 'prologue' : 'switch', cash: 1500, heat: 0, roadblocks: 3, startedAt: performance.now(),
         pings: [], intel: [], log: [], askedInformants: [], target: null, route: [], sealed: false,
         revealed: null, resultOpen: false, planOpen: false, mapOpen: false, mapIntro: false, dialog: null, phoneOpen: false, casebookOpen: false, lastClue: null, timeAtCommit: 0,
+        // the tutorial's bank lock is already open, so the walkthrough stays short
+        cracked: opts.tutorial ? [0] : [], lockTries: {}, lockedOut: [], lockOpen: null,
         tutorial: !!opts.tutorial, tutStep: 0,
       });
       if (brief) return; // the city is sealed when the briefing ends
@@ -169,11 +185,11 @@ export const useGame = create<GameState>((set, get) => {
       window.dispatchEvent(new CustomEvent('heist:ping-start', { detail: { r, c } }));
       const result = await s.client.ping(r, c, runSteps);
       const before = countPossible(s.pings, s.intel);
-      set(st => ({ pings: [...st.pings, { r, c, result }], busy: false }));
+      set(st => ({ pings: [...st.pings, { r, c, result }], busy: false, roadblocks: s.client.handles.roadblocks.length }));
       const after = countPossible(get().pings, get().intel);
       set({ lastClue: { kind: 'scan', title: `Scan ${get().pings.length}: ${result}`, ruledOut: before - after, left: after, risky: 0, clear: 0, at: performance.now() } });
       window.dispatchEvent(new CustomEvent('heist:ping-result', { detail: result }));
-      const msg = { HOT: 'Hot. The gold is within 2 blocks.', WARM: 'Warm. The gold is 3 to 4 blocks away.', COLD: 'Cold. The gold is 5 or more blocks away.' }[result];
+      const msg = { NEAR: 'Near. The gold is within 3 blocks.', FAR: 'Far. The gold is 4 or more blocks away.' }[result];
       get().showToast(msg);
       await addLog(`Ping #${get().pings.length}`, result, result);
     },
@@ -185,18 +201,56 @@ export const useGame = create<GameState>((set, get) => {
       const answer = await s.client.askInformant(kind, exit, runSteps);
       const item: Intel = kind === 'kid' ? { kind, answer, exit } : { kind, answer };
       const st0 = get(), before = countPossible(st0.pings, st0.intel), risky0 = countRisk(st0.intel, 'risky'), clear0 = countRisk(st0.intel, 'safe');
-      set(st => ({ intel: [...st.intel, item] }));
+      set(st => ({ intel: [...st.intel, item], roadblocks: s.client.handles.roadblocks.length }));
       const st1 = get(), after = countPossible(st1.pings, st1.intel);
       set({ lastClue: { kind: 'tip', title: `${INFORMANT_NAMES[kind]}'s tip`, ruledOut: before - after, left: after, risky: countRisk(st1.intel, 'risky') - risky0, clear: countRisk(st1.intel, 'safe') - clear0, at: performance.now() } });
       addLog(`${INFORMANT_NAMES[kind]}'s tip`, answer ? 'YES' : 'NO', answer ? 'YES' : 'NO');
       return answer;
     },
 
+    openLock: vault => {
+      const s = get();
+      if (s.phase !== 'explore' || s.planOpen || s.dialog) return;
+      set({ lockOpen: vault });
+    },
+
+    tryLock: async guess => {
+      const s = get(), vault = s.lockOpen;
+      if (vault === null || s.busy || s.cracked.includes(vault) || s.lockedOut.includes(vault)) return;
+      set({ busy: true });
+      const f = await s.client.tryLock(vault, guess, runSteps);
+      const tries = [...(get().lockTries[vault] ?? []), { guess, ...f }];
+      set(st => ({ busy: false, lockTries: { ...st.lockTries, [vault]: tries } }));
+      if (f.exact === LOCK.digits) {
+        sfx.vault();
+        set(st => ({ cracked: [...st.cracked, vault] }));
+        get().showToast(`Safe open in ${tries.length} ${tries.length === 1 ? 'guess' : 'guesses'}. You can now pick this target in your plan.`, 3600);
+      } else if (tries.length >= LOCK.tries) {
+        // out of tries: the lock seals itself and the alarm brings more police
+        sfx.siren();
+        set(st => ({ lockedOut: [...st.lockedOut, vault] }));
+        get().showToast('Alarm! The safe locked for good and the police added roadblocks.', 4200);
+        await s.client.lockAlarm(vault, runSteps);
+        set({ roadblocks: s.client.handles.roadblocks.length });
+      } else sfx.lock();
+    },
+
+    spotted: async why => {
+      const s = get();
+      if (s.phase !== 'explore' || s.tutorial || !s.sealed || performance.now() < spottedUntil) return;
+      spottedUntil = performance.now() + 15000; // one report per patrol encounter, not one per frame
+      set({ heat: s.heat + 1 });
+      sfx.siren();
+      get().showToast(`Spotted by a patrol: ${why}. The police seal another roadblock.`, 3600);
+      await s.client.spotted(runSteps);
+      set({ roadblocks: s.client.handles.roadblocks.length });
+    },
+
     setPlan: (target, route) => set({ target, route }),
     openPlan: () => { if (get().phase === 'explore') set({ planOpen: true, mapOpen: false, mapIntro: false, dialog: null }); },
     openMap: () => { if (get().phase === 'explore') set({ mapOpen: true, mapIntro: false, planOpen: false, dialog: null }); },
     closeMap: () => set({ mapOpen: false, mapIntro: false }),
-    closeOverlays: () => set({ planOpen: false, mapOpen: false, mapIntro: false, dialog: null, casebookOpen: false }),
+    closeOverlays: () => set({ planOpen: false, mapOpen: false, mapIntro: false, dialog: null, casebookOpen: false, lockOpen: null }),
 
     commit: async () => {
       const s = get();

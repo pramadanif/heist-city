@@ -3,6 +3,7 @@ import { focus } from './runtime';
 import { TUTORIAL } from './tutorial';
 import { BLOCK, INFORMANTS, VAULTS, cellCenter, type Vault } from './world';
 import { vaultFeasible } from './logic';
+import { LOCK } from './lock';
 import type { useGame } from './store';
 
 type State = ReturnType<typeof useGame.getState>;
@@ -28,18 +29,28 @@ export function objective(s: State): Objective | null {
   if (s.phase !== 'explore' || !s.sealed) return null;
   // the moment only one target still fits the tips, stop searching and plan
   const left = VAULTS.filter((_, i) => vaultFeasible(i, s.pings, s.intel));
-  if (left.length === 1 && (s.pings.length || s.intel.length)) return { title: 'Plan the getaway', hint: `Only ${left[0].name} still fits your tips. The gold is there. Open the map and plan your escape.`, keys: 'M' };
+  const crack = (v: Vault, why: string): Objective => { const d = vaultDoor(v); return { title: 'Open the safe', hint: `${why} Walk to its door and press E, then guess the ${LOCK.digits}-digit code in ${LOCK.tries} tries. The clock keeps running.`, keys: 'E', target: d, place: v.name }; };
+  if (left.length === 1 && (s.pings.length || s.intel.length)) {
+    const vi = VAULTS.indexOf(left[0]);
+    if (!s.cracked.includes(vi) && !s.lockedOut.includes(vi)) return crack(left[0], `Only ${left[0].name} still fits your tips. The gold is there.`);
+    return { title: 'Plan the getaway', hint: s.lockedOut.includes(vi) ? `The safe at ${left[0].name} is locked for good. The gold is out of reach: get out clean, or gamble on another open safe.` : `The safe at ${left[0].name} is open. Open the map and plan your escape.`, keys: 'M' };
+  }
   const pinged = new Set(s.pings.map(p => `${p.r}-${p.c}`));
-  const hot = s.pings.some(p => p.result === 'HOT');
-  if (s.pings.length === 0 || (!hot && s.pings.length < 3)) {
+  const near = s.pings.some(p => p.result === 'NEAR');
+  if (s.pings.length === 0 || (!near && s.pings.length < 3)) {
     const v = nearest(VAULTS.filter(v => !pinged.has(`${v.r}-${v.c}`)).map(v => ({ ...vaultDoor(v), name: v.name })));
     return s.pings.length === 0
       ? { title: 'Find the gold', hint: 'Follow the gold line to a target and scan it. Only you can read what the scanner says.', keys: 'Q', target: v, place: v?.name }
-      : { title: 'Keep scanning', hint: 'Not hot yet. Hot means the gold is within two blocks. Scan another target.', keys: 'Q', target: v, place: v?.name };
+      : { title: 'Keep scanning', hint: 'Far so far. Near means the gold is within three blocks. Scan somewhere else, but every scan brings another roadblock.', keys: 'Q', target: v, place: v?.name };
   }
   if (s.intel.length === 0) {
     const i = nearest(INFORMANTS.filter(i => !s.askedInformants.includes(i.id)).map(i => ({ x: i.x, z: i.z, name: i.name })));
     if (i) return { title: 'Buy a tip', hint: 'Talk to an informant. They check the encrypted roadblocks and the gold for you.', keys: 'E', target: i, place: i.name };
   }
-  return { title: 'Plan the getaway', hint: 'Open the map, press Plan the heist, pick the target you trust and draw a route to an exit.', keys: 'M' };
+  // no lock open yet: the best suspect's door is the next stop
+  if (!s.cracked.length) {
+    const v = nearest(left.filter(x => !s.lockedOut.includes(VAULTS.indexOf(x))).map(x => ({ ...vaultDoor(x), name: x.name, v: x })));
+    if (v) return crack(v.v, `${left.length} targets still fit. Pick the one you trust.`);
+  }
+  return { title: 'Plan the getaway', hint: 'Open the map, press Plan the heist, pick a target whose safe you opened and draw a route to an exit.', keys: 'M' };
 }

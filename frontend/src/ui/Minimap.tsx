@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { focus, rt } from '../game/runtime';
 import { useGame } from '../game/store';
 import { gps } from '../game/gps';
+import { PATROL_SIGHT, patrols } from '../game/patrols';
 import { vaultFeasible } from '../game/logic';
 import { exitGate } from '../game/world';
 import { ARC, BLOCK, CELL, EXITS, INFORMANTS, N, PARKS, PLAZA, QUAY_X, RIVER_W, VAULTS, cellCenter } from '../game/world';
@@ -61,7 +62,7 @@ export function Minimap() {
       });
       st.pings.forEach(p => {
         const c = cellCenter(p.r, p.c);
-        g.fillStyle = p.result === 'HOT' ? '#ff5d73' : p.result === 'WARM' ? '#ffa24a' : '#7cc8ff';
+        g.fillStyle = p.result === 'NEAR' ? '#ff5d73' : '#7cc8ff';
         g.globalAlpha = 0.55; g.fillRect(c.x - CELL / 2, c.z - CELL / 2, CELL, CELL); g.globalAlpha = 1;
       });
       // satnav line to the current objective
@@ -72,6 +73,15 @@ export function Minimap() {
         g.fillStyle = '#e3c06a'; g.strokeStyle = '#120d02'; g.lineWidth = 1.5;
         g.save(); g.translate(t.x, t.z); g.rotate(Math.PI / 4); g.fillRect(-5, -5, 10, 10); g.strokeRect(-5, -5, 10, 10); g.restore();
       }
+      // police patrols and how far they see: keep clear, or drive slowly past
+      patrols.forEach(pt => {
+        if (pt.x < -9000) return;
+        g.fillStyle = pt.alert > 0 ? 'rgba(229, 83, 61, .28)' : 'rgba(127, 178, 229, .16)';
+        g.beginPath(); g.arc(pt.x, pt.z, PATROL_SIGHT, 0, Math.PI * 2); g.fill();
+        g.fillStyle = (Math.floor(performance.now() / 250) % 2) && pt.alert > 0 ? '#e5533d' : '#2a5bd7';
+        g.strokeStyle = '#ffffff'; g.lineWidth = 1.5;
+        g.beginPath(); g.arc(pt.x, pt.z, 4.2, 0, Math.PI * 2); g.fill(); g.stroke();
+      });
       INFORMANTS.forEach(i => {
         g.fillStyle = st.askedInformants.includes(i.id) ? '#8d8f94' : '#ffe14d';
         g.beginPath(); g.arc(i.x, i.z, 3.6, 0, Math.PI * 2); g.fill();

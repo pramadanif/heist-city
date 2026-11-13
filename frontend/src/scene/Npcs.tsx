@@ -1,11 +1,13 @@
 // Informants, pedestrians and parked cars that make the street feel alive.
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { ARC, CELL, INFORMANTS, PARKED, PARKED_CIVILIAN, PROMENADE_X, TITLE_HERO, cellCenter, groundHeight } from '../game/world';
 import { ambience } from '../game/ambience';
 import { useGame } from '../game/store';
+import { rt } from '../game/runtime';
+import { PATROL_SIGHT, patrols } from '../game/patrols';
 import { Person, type Motion, type PersonKind } from './Person';
 import { CarModel, type CarMotion } from './Vehicles';
 import { LockIcon } from '../ui/icons';
@@ -119,6 +121,46 @@ function TrafficCar({ loop, index }: { loop: typeof LOOPS[number]; index: number
     trafficBoxes[index] = Math.abs(Math.sin(heading.current)) > 0.5 ? [p.x - 2.3, p.x + 2.3, p.z - 1, p.z + 1] : [p.x - 1, p.x + 1, p.z - 2.3, p.z + 2.3];
   });
   return <group ref={ref}><CarModel kind={loop.kind} paint={loop.paint} motion={motion} lamps /></group>;
+}
+
+// Police patrols: two cruisers circling their own blocks (no street shared with the traffic loops). They report
+// a car speeding past them or anyone hanging around them, and every report seals one more roadblock.
+const PATROLS = [
+  { x0: CELL * 1, x1: CELL * 3, z0: CELL * 5, z1: CELL * 8, kind: 'hatch' as const, paint: '#ffffff', speed: 8, phase: 0.1 },
+  { x0: CELL * 6, x1: CELL * 8, z0: CELL * 0, z1: CELL * 4, kind: 'hatch' as const, paint: '#ffffff', speed: 8, phase: 0.6 },
+];
+const SPEEDING = 12.5; // m/s, about 45 km/h
+
+function PatrolCar({ loop, index }: { loop: typeof PATROLS[number]; index: number }) {
+  const ref = useRef<THREE.Group>(null);
+  const motion = useRef<CarMotion>({ speed: loop.speed, steer: 0 });
+  const heading = useRef(0);
+  const near = useRef(0);
+  const [alert, setAlert] = useState(false);
+  useFrame(({ clock }, dt) => {
+    const g = ref.current; if (!g) return;
+    const st = useGame.getState(), cm = st.camMode;
+    g.visible = st.phase !== 'start' && cm !== 'heist' && cm !== 'chase' && cm !== 'prologue';
+    const d = clock.elapsedTime * loop.speed + loop.phase * laneLength(loop);
+    const p = lanePoint(loop, d), q = lanePoint(loop, d + 0.6);
+    const h = Math.atan2(q.x - p.x, q.z - p.z);
+    let dh = h - heading.current; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    heading.current += dh * Math.min(1, dt * 12);
+    motion.current.steer += (THREE.MathUtils.clamp(dh / Math.max(dt, 1e-3) * 0.25, -1, 1) - motion.current.steer) * Math.min(1, dt * 6);
+    g.position.set(p.x, 0, p.z); g.rotation.y = heading.current;
+    trafficBoxes[LOOPS.length + RING_CARS.length + index] = Math.abs(Math.sin(heading.current)) > 0.5 ? [p.x - 2.3, p.x + 2.3, p.z - 1, p.z + 1] : [p.x - 1, p.x + 1, p.z - 2.3, p.z + 2.3];
+    const pt = patrols[index]; pt.x = p.x; pt.z = p.z; pt.h = heading.current; pt.alert = Math.max(0, pt.alert - dt);
+    if (alert !== pt.alert > 0) setAlert(pt.alert > 0);
+    // only while the player is out in the city
+    if (st.phase !== 'explore' || cm !== 'follow' || st.tutorial || !st.sealed) { near.current = 0; return; }
+    const driving = rt.mode === 'drive', ux = driving ? rt.cx : rt.px, uz = driving ? rt.cz : rt.pz;
+    const dist = Math.hypot(ux - p.x, uz - p.z);
+    near.current = dist < 9 ? near.current + dt : 0;
+    const why = driving && Math.abs(rt.cv) > SPEEDING && dist < PATROL_SIGHT ? 'speeding past a police car'
+      : near.current > 2.5 ? 'hanging around a police car' : null;
+    if (why && pt.alert <= 0) { pt.alert = 4; near.current = 0; void st.spotted(why); }
+  });
+  return <group ref={ref}><CarModel kind={loop.kind} livery="police" flashing={alert} motion={motion} lamps /></group>;
 }
 
 /**
@@ -326,6 +368,7 @@ export function Npcs() {
       {MORE_WALKERS.map((w, i) => <Pedestrian key={'m' + i} w={w} />)}
       {LOOPS.map((l, i) => <TrafficCar key={i} loop={l} index={i} />)}
       <ClearedForCinematics><RingCarsMount /></ClearedForCinematics>
+      {PATROLS.map((l, i) => <PatrolCar key={'p' + i} loop={l} index={i} />)}
       {RING_WALKERS.map((w, i) => <Pedestrian key={'r' + i} w={w} />)}
       <ClearedForCinematics>
       <group position={[PARKED.police.x, 0, PARKED.police.z]} rotation-y={PARKED.police.heading}>

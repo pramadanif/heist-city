@@ -11,8 +11,8 @@ import { camShake } from '../game/actions';
 import { sfx } from '../game/sfx';
 import { CarModel } from './Vehicles';
 
-const HEAT_COLOR = { HOT: '#ff5d73', WARM: '#ffa24a', COLD: '#7cc8ff' } as const;
-const HEAT_TEXT: Record<string, string> = { HOT: 'gold within 2 blocks', WARM: 'gold 3–4 blocks away', COLD: 'gold 5+ blocks away' };
+const HEAT_COLOR = { NEAR: '#ff5d73', FAR: '#7cc8ff' } as const;
+const HEAT_TEXT: Record<string, string> = { NEAR: 'gold within 3 blocks', FAR: 'gold 4+ blocks away' };
 
 export function PingFx() {
   const [pings, setPings] = useState<{ id: number; x: number; z: number; color: string; label?: string; born: number }[]>([]);

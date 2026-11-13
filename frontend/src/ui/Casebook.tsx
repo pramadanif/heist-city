@@ -5,6 +5,18 @@ import { INFORMANT_NAMES, vaultStatus } from '../game/clues';
 import { EXITS, INFORMANTS, VAULTS, cname } from '../game/world';
 import { LockIcon } from './icons';
 import { LOCK } from '../game/lock';
+import { short } from '../web3/heistClient';
+import { txUrl } from '../web3/realClient';
+
+/** What each public transaction gives away, in the police's eyes. */
+const SEEN: [RegExp, string][] = [
+  [/^startSolo/, 'a round began · gold and roadblocks: encrypted'],
+  [/^scan/, 'you scanned · where and the answer: encrypted'],
+  [/^askInformant/, 'you paid an informant · the answer: encrypted'],
+  [/^reportSighting/, 'a patrol saw you'],
+  [/^trySafe/, 'you tried this safe · your guess and how close: encrypted'],
+  [/^commitPlan/, 'a plan is in · target and route: encrypted'],
+];
 
 const SAYS = { NEAR: 'gold within 3 blocks', FAR: 'gold 4 or more blocks away' } as const;
 
@@ -71,7 +83,17 @@ export function Casebook() {
               {unvisited.map(i => <li key={i.id}><span className="avatar sm" style={{ background: i.color }}>{i.initial}</span><b>{i.name}</b><span>{i.question}</span></li>)}
               {!unvisited.length && <li className="cb-empty">You have heard from every informant.</li>}
             </ul>
-            <p className="cb-note"><LockIcon /> Every answer was computed on encrypted data. The city never learns what you asked.</p>
+            <h3>What the police see <small>public, on the chain</small></h3>
+            <ul className="cb-police">
+              {g.client.txs.filter(t => SEEN.some(([re]) => re.test(t.fn))).map(t => (
+                <li key={t.hash}>
+                  <b>{t.fn.replace(/\(.*/, '()')}</b>
+                  <span>{SEEN.find(([re]) => re.test(t.fn))![1]}</span>
+                  {g.mode === 'onchain' ? <a href={txUrl(t.hash)} target="_blank" rel="noreferrer">{short(t.hash)}</a> : <code>{short(t.hash)}</code>}
+                </li>
+              ))}
+            </ul>
+            <p className="cb-note"><LockIcon /> They see that you acted, so they add a roadblock. They never see where you scanned or what you learned.</p>
           </section>
         </div>
       </div>

@@ -797,3 +797,9 @@ kbd { border-radius: 2px; }
 .title-wallet .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: spin .7s linear infinite; flex: none; }
 .title-contract { font: 500 13px var(--mono) !important; opacity: .7; }
 @media (max-width: 720px) { .sound { display: none; } }
+
+.cb-police { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; max-height: 190px; overflow: auto; }
+.cb-police li { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: baseline; font-size: 12.5px; }
+.cb-police b { font: 600 12px var(--mono); }
+.cb-police span { color: var(--muted); }
+.cb-police a, .cb-police code { font: 500 11px var(--mono); color: var(--cipher); }

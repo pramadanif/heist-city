@@ -20,7 +20,7 @@ export function Phone() {
   const now = new Date();
   const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const tasks = [
-    { t: 'Find the gold', d: 'Ping the scanner (Q) and pay informants (E)', ok: g.pings.length > 0 || g.intel.length > 0 },
+    { t: 'Find the gold', d: 'Scan (Q) and pay informants (E)', ok: g.pings.length > 0 || g.intel.length > 0 },
     { t: 'Plan a getaway to an exit', d: 'Open the map (M), pick a target, draw a route', ok: routeValid(g.target, g.route) },
     { t: 'Pull the heist', d: 'Encrypt the plan and let the city decide', ok: g.phase !== 'explore' },
   ];

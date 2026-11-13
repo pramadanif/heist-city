@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useGame } from '../game/store';
 import { informantById } from '../game/actions';
-import { cellRisk, nextCells, routeValid, vaultFeasible, MAX_ROUTE } from '../game/logic';
+import { cellRisk, nextCells, resolveOutcome, routeValid, vaultFeasible, MAX_ROUTE } from '../game/logic';
 import { EXITS, VAULTS, cellOf, cname, exitAt, vaultAt } from '../game/world';
 import { short } from '../web3/heistClient';
+import { GAME_ADDRESS, EXPLORER, loadFhevm, txUrl } from '../web3/realClient';
+import { LOW_BALANCE, balance, burner, connectWallet, eth, fund, type Player } from '../web3/wallet';
 import { sfx } from '../game/sfx';
 import { LockIcon } from './icons';
 import { FAST_LEFT, bestScore, recordScore, scoreRound } from '../game/clues';
 
-type Page = 'main' | 'how' | 'settings' | 'credits';
+type Page = 'main' | 'play' | 'how' | 'settings' | 'credits';
 interface Item { label: string; action?: () => void; locked?: boolean; value?: string }
 
 export function StartScreen() {
@@ -21,17 +23,48 @@ export function StartScreen() {
   const ready = useGame(s => s.ready);
   const [page, setPage] = useState<Page>('main');
   const [sel, setSel] = useState(0);
+  const [wallet, setWallet] = useState<{ msg: string; busy: boolean; bad?: boolean } | null>(null);
+
+  /** Onchain: get a signer, make sure it has gas, warm up the FHE keys, then play against HeistCity.sol. */
+  const playOnchain = async (kind: Player['kind']) => {
+    if (wallet?.busy) return;
+    loadFhevm().catch(() => {}); // the keys download while the wallet gets ready
+    try {
+      setWallet({ msg: kind === 'burner' ? 'Making your burner wallet…' : 'Waiting for your wallet…', busy: true });
+      const player = kind === 'burner' ? burner() : await connectWallet();
+      let bal = await balance(player.address);
+      if (bal < LOW_BALANCE) {
+        if (kind === 'wallet' && bal === 0n) throw new Error('This wallet has no Sepolia ETH. Use the burner, it gets topped up for you.');
+        if (kind === 'burner') {
+          setWallet({ msg: `Getting test ETH for ${short(player.address)}…`, busy: true });
+          bal = await fund(player.address);
+        }
+      }
+      setWallet({ msg: `${short(player.address)} · ${eth(bal)} ETH · loading the encryption keys…`, busy: true });
+      await loadFhevm();
+      set({ mode: 'onchain', player });
+      setWallet(null);
+      start();
+    } catch (e) {
+      setWallet({ msg: (e as Error).message || 'Could not get a wallet ready.', busy: false, bad: true });
+    }
+  };
 
   const cycleQuality = () => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low');
   const toggleSound = () => { sfx.setMuted(!muted); set({ muted: !muted }); };
   const go = (p: Page) => { setPage(p); setSel(0); sfx.step(); };
   const items: Item[] = page === 'main' ? [
-    { label: 'Play', action: () => start() },
+    { label: 'Play', action: () => go('play') },
     { label: 'Tutorial', action: () => start({ tutorial: true }) },
     { label: 'Versus', locked: true },
     { label: 'How to play', action: () => go('how') },
     { label: 'Settings', action: () => go('settings') },
     { label: 'Credits', action: () => go('credits') },
+  ] : page === 'play' ? [
+    { label: 'Play onchain', value: 'no wallet needed', action: () => playOnchain('burner') },
+    { label: 'Use my wallet', value: 'Sepolia', action: () => playOnchain('wallet') },
+    { label: 'Practice', value: 'offline', action: () => { set({ mode: 'practice', player: null }); start(); } },
+    { label: 'Back', action: () => go('main') },
   ] : page === 'settings' ? [
     { label: 'Graphics', value: quality, action: cycleQuality },
     { label: 'Sound', value: muted ? 'off' : 'on', action: toggleSound },
@@ -60,13 +93,22 @@ export function StartScreen() {
         {page === 'how' && (
           <div className="title-page">
             <h2>How to play</h2>
-            <p>The gold is in one of eight targets and three police roadblocks are hidden in the streets. The city sealed both onchain, encrypted. Nobody can read them.</p>
+            <p>The gold is in one of eight targets and three police roadblocks are hidden in the streets. The city sealed both onchain, encrypted. Nobody can read them, not even the game's creator.</p>
             <p>Walk or drive around. Scan to learn whether the gold is near (within 3 blocks) or far, and pay informants for tips. Careful: the police see every scan and tip on the public chain, and seal one more roadblock each time. Only you can decrypt the answers.</p>
             <p>Pick a target, draw your getaway route and pull the heist. The outcome is computed while still encrypted, then every secret is revealed.</p>
             <dl className="title-keys">
               <dt>W A S D</dt><dd>Move</dd><dt>Shift</dt><dd>Run</dd><dt>F</dt><dd>Car</dd>
-              <dt>Q</dt><dd>Ping</dd><dt>E</dt><dd>Talk</dd><dt>M</dt><dd>City map and heist planner</dd>
+              <dt>Q</dt><dd>Scan</dd><dt>E</dt><dd>Talk</dd><dt>M</dt><dd>City map and heist planner</dd>
             </dl>
+          </div>
+        )}
+        {page === 'play' && (
+          <div className="title-page">
+            <h2>Play</h2>
+            <p>Onchain, every scan, tip and safe guess is a real transaction to the Heist City contract on Sepolia, and each answer is decrypted for you alone. A wallet is made for you in this browser and topped up with test ETH, so you can just play.</p>
+            <p>Zama computes on encrypted data, which takes a little while: the clock stops while you wait. Practice keeps the same rules in your browser, with no waiting.</p>
+            {wallet && <p className={`title-wallet ${wallet.bad ? 'bad' : ''}`} role="status">{wallet.busy && <span className="spin" />}{wallet.msg}</p>}
+            <p className="title-contract">Contract <a href={`${EXPLORER}/address/${GAME_ADDRESS}`} target="_blank" rel="noreferrer">{short(GAME_ADDRESS)}</a></p>
           </div>
         )}
         {page === 'credits' && (
@@ -241,7 +283,7 @@ export function PlanBoard() {
           <div className="plan-side">
             <section>
               <h3><span className="n">1</span>Pick the target</h3>
-              <p>{pings.length || intel.length ? `Worked out in your browser from your decrypted tips. ${left} of 8 targets still fit:` : 'No tips yet, so all 8 targets are possible. Ping or ask an informant to narrow it down.'}</p>
+              <p>{pings.length || intel.length ? `Worked out in your browser from your decrypted tips. ${left} of 8 targets still fit:` : 'No tips yet, so all 8 targets are possible. Scan or ask an informant to narrow it down.'}</p>
               <div className="chips">{VAULTS.map((v, i) => <span key={v.short} className={`chip ${feasible[i] ? 'ok' : 'no'} ${g.cracked.includes(i) ? 'opened' : ''}`}>{g.cracked.includes(i) ? '🔓 ' : ''}{v.short}</span>)}</div>
               <p className="plan-warn">{g.cracked.length ? `Safes open: ${g.cracked.map(i => VAULTS[i].short).join(', ')}. Only these can be hit.` : 'No safe open yet. Walk to a target\'s door and press E to guess its code.'}</p>
             </section>
@@ -301,6 +343,9 @@ export function ResultPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g.resultOpen, rv]);
   if (!g.resultOpen || !rv || !score) return null;
+  // recompute the outcome here from the revealed secrets, so the player does not have to trust finalize()
+  const local = resolveOutcome(rv.target, rv.route, rv.gold, rv.roadblocks);
+  const agrees = local.outcome === rv.outcome && local.caughtAt === rv.caughtAt;
   const gv = VAULTS[rv.gold], tv = VAULTS[rv.target];
   const caughtCell = rv.caughtAt >= 0 ? rv.route[rv.caughtAt] : null;
   const last = rv.route.length ? cellOf(rv.route[rv.route.length - 1]) : null;
@@ -350,12 +395,14 @@ export function ResultPanel() {
                 <tr><td>Your route</td><td className="mono">{rv.route.map(i => cname(cellOf(i).r, cellOf(i).c)).join(' → ')}</td><td className="mono">8 × euint8, padded</td></tr>
                 <tr><td>caught</td><td className="mono">eq(route[k], roadblock) for every pair → {String(rv.caughtAt >= 0)}</td><td /></tr>
                 <tr><td>success</td><td className="mono">eq(target, gold) ∧ ¬caught → {String(rv.outcome === 'escape')}</td><td /></tr>
-                <tr><td>Browser recompute</td><td className="ok" colSpan={2}>✓ Matches the finalize() output. KMS signatures were checked onchain by FHE.checkSignatures.</td></tr>
+                <tr><td>Browser recompute</td>{agrees
+                  ? <td className="ok" colSpan={2}>✓ Your browser got the same result from the revealed secrets. {g.mode === 'onchain' ? 'KMS signatures were checked onchain by FHE.checkSignatures.' : 'Practice round: nothing was sent onchain.'}</td>
+                  : <td className="bad" colSpan={2}>✕ Your browser got {local.outcome}, finalize() said {rv.outcome}.</td>}</tr>
               </tbody>
             </table></div>
             <div className="vwrap"><table>
-              <thead><tr><th>Transaction (simulated)</th><th>Hash</th><th>What it did</th></tr></thead>
-              <tbody>{g.client.txs.map(t => <tr key={t.hash}><td className="mono">{t.fn}</td><td className="mono">{short(t.hash)}</td><td>{t.note}</td></tr>)}</tbody>
+              <thead><tr><th>{g.mode === 'onchain' ? 'Transaction on Sepolia' : 'Transaction (practice, simulated)'}</th><th>Hash</th><th>What it did</th></tr></thead>
+              <tbody>{g.client.txs.map(t => <tr key={t.hash}><td className="mono">{t.fn}</td><td className="mono">{g.mode === 'onchain' ? <a href={txUrl(t.hash)} target="_blank" rel="noreferrer">{short(t.hash)}</a> : short(t.hash)}</td><td>{t.note}</td></tr>)}</tbody>
             </table></div>
           </div>
         )}

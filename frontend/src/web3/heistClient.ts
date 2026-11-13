@@ -5,7 +5,8 @@ import { informantAnswer, pingResult, resolveOutcome, type Heat, type Intel, typ
 import { VAULTS, cellOf, cname, EXITS } from '../game/world';
 import { LOCK, lockFeedback, type Code, type Feedback } from '../game/lock';
 
-export interface Step { l: string; d?: string; ms?: number }
+/** One line of the stepper. `wait` is real work (a transaction, a decryption): the line stays active until it settles. */
+export interface Step { l: string; d?: string; ms?: number; wait?: () => Promise<unknown> }
 export type StepRunner = (title: string, steps: Step[]) => Promise<void>;
 export interface Tx { fn: string; hash: string; note: string }
 

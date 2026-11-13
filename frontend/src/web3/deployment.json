@@ -1,0 +1,1031 @@
+{
+ "chainId": 11155111,
+ "address": "0x68a986fdA114dFF9cA92368FcD7EA1c53e9ac2F3",
+ "deployBlock": 12127204,
+ "abi": [
+  {
+   "inputs": [],
+   "name": "AlreadyAsked",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "BadExit",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "BadInformant",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "BadTarget",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "InvalidKMSSignatures",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "NoScansLeft",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "NoSightingsLeft",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "NoTipsLeft",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "RoundExpired",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "SafeLocked",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "bytes32",
+     "name": "handle",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "address",
+     "name": "sender",
+     "type": "address"
+    }
+   ],
+   "name": "SenderNotAllowedToUseHandle",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "TooSoon",
+   "type": "error"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "enum HeistCity.Phase",
+     "name": "expected",
+     "type": "uint8"
+    },
+    {
+     "internalType": "enum HeistCity.Phase",
+     "name": "actual",
+     "type": "uint8"
+    }
+   ],
+   "name": "WrongPhase",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "ZamaProtocolUnsupported",
+   "type": "error"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "PlanCommitted",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": false,
+     "internalType": "bytes32[]",
+     "name": "handlesList",
+     "type": "bytes32[]"
+    },
+    {
+     "indexed": false,
+     "internalType": "bytes",
+     "name": "abiEncodedCleartexts",
+     "type": "bytes"
+    }
+   ],
+   "name": "PublicDecryptionVerified",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "roadblocks",
+     "type": "uint8"
+    }
+   ],
+   "name": "Reinforced",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "bool",
+     "name": "success",
+     "type": "bool"
+    },
+    {
+     "indexed": false,
+     "internalType": "bool",
+     "name": "caught",
+     "type": "bool"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "caughtAt",
+     "type": "uint8"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "gold",
+     "type": "uint8"
+    }
+   ],
+   "name": "RoundFinalized",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "RoundResolved",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint256",
+     "name": "round",
+     "type": "uint256"
+    }
+   ],
+   "name": "RoundStarted",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "target",
+     "type": "uint8"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "tryIndex",
+     "type": "uint8"
+    }
+   ],
+   "name": "SafeTried",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "index",
+     "type": "uint8"
+    }
+   ],
+   "name": "Scanned",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "Spotted",
+   "type": "event"
+  },
+  {
+   "anonymous": false,
+   "inputs": [
+    {
+     "indexed": true,
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "kind",
+     "type": "uint8"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "exitIndex",
+     "type": "uint8"
+    },
+    {
+     "indexed": false,
+     "internalType": "uint8",
+     "name": "index",
+     "type": "uint8"
+    }
+   ],
+   "name": "TipBought",
+   "type": "event"
+  },
+  {
+   "inputs": [],
+   "name": "ALARM_ROADBLOCKS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "LOCK_DIGITS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "LOCK_SYMBOLS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "LOCK_TRIES",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "MAX_ROADBLOCKS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "MAX_ROUTE",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "MAX_SCANS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "MAX_SIGHTINGS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "MAX_TIPS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "NEAR_BLOCKS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "NO_ROADBLOCK",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "PAD",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "ROUND_TIME",
+   "outputs": [
+    {
+     "internalType": "uint32",
+     "name": "",
+     "type": "uint32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "SIGHTING_COOLDOWN",
+   "outputs": [
+    {
+     "internalType": "uint32",
+     "name": "",
+     "type": "uint32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "START_ROADBLOCKS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "TARGETS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "kind",
+     "type": "uint8"
+    },
+    {
+     "internalType": "uint8",
+     "name": "exitIndex",
+     "type": "uint8"
+    }
+   ],
+   "name": "askInformant",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "externalEuint8",
+     "name": "encTarget",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "externalEuint8[8]",
+     "name": "encRoute",
+     "type": "bytes32[8]"
+    },
+    {
+     "internalType": "bytes",
+     "name": "inputProof",
+     "type": "bytes"
+    }
+   ],
+   "name": "commitPlan",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "confidentialProtocolId",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "finalOutcome",
+   "outputs": [
+    {
+     "internalType": "bool",
+     "name": "success",
+     "type": "bool"
+    },
+    {
+     "internalType": "bool",
+     "name": "caught",
+     "type": "bool"
+    },
+    {
+     "internalType": "uint8",
+     "name": "caughtAt",
+     "type": "uint8"
+    },
+    {
+     "internalType": "uint8",
+     "name": "gold",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "internalType": "bytes",
+     "name": "abiEncodedCleartexts",
+     "type": "bytes"
+    },
+    {
+     "internalType": "bytes",
+     "name": "decryptionProof",
+     "type": "bytes"
+    }
+   ],
+   "name": "finalize",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "goldHandle",
+   "outputs": [
+    {
+     "internalType": "euint8",
+     "name": "",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "outcomeHandles",
+   "outputs": [
+    {
+     "internalType": "bytes32[]",
+     "name": "handles",
+     "type": "bytes32[]"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "phaseOf",
+   "outputs": [
+    {
+     "internalType": "enum HeistCity.Phase",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "planHandles",
+   "outputs": [
+    {
+     "internalType": "euint8",
+     "name": "target",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "euint8[8]",
+     "name": "route",
+     "type": "bytes32[8]"
+    },
+    {
+     "internalType": "ebool",
+     "name": "routeValid",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "ebool",
+     "name": "targetOpened",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "publicState",
+   "outputs": [
+    {
+     "internalType": "enum HeistCity.Phase",
+     "name": "phase",
+     "type": "uint8"
+    },
+    {
+     "internalType": "uint32",
+     "name": "startedAt",
+     "type": "uint32"
+    },
+    {
+     "internalType": "uint8",
+     "name": "scans",
+     "type": "uint8"
+    },
+    {
+     "internalType": "uint8",
+     "name": "tips",
+     "type": "uint8"
+    },
+    {
+     "internalType": "uint8",
+     "name": "sightings",
+     "type": "uint8"
+    },
+    {
+     "internalType": "uint8",
+     "name": "roadblockCount",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "reportSighting",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "resolve",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "roadblocks",
+   "outputs": [
+    {
+     "internalType": "euint8[]",
+     "name": "",
+     "type": "bytes32[]"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    }
+   ],
+   "name": "roundNumber",
+   "outputs": [
+    {
+     "internalType": "uint256",
+     "name": "",
+     "type": "uint256"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "internalType": "uint8",
+     "name": "target",
+     "type": "uint8"
+    }
+   ],
+   "name": "safeCodeHandles",
+   "outputs": [
+    {
+     "internalType": "euint8[3]",
+     "name": "",
+     "type": "bytes32[3]"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "internalType": "uint8",
+     "name": "target",
+     "type": "uint8"
+    },
+    {
+     "internalType": "uint8",
+     "name": "i",
+     "type": "uint8"
+    }
+   ],
+   "name": "safeFeedback",
+   "outputs": [
+    {
+     "internalType": "euint8",
+     "name": "exact",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "euint8",
+     "name": "near",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "internalType": "uint8",
+     "name": "target",
+     "type": "uint8"
+    }
+   ],
+   "name": "safeOpened",
+   "outputs": [
+    {
+     "internalType": "ebool",
+     "name": "",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "internalType": "uint8",
+     "name": "target",
+     "type": "uint8"
+    }
+   ],
+   "name": "safeTries",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "externalEuint8",
+     "name": "encCell",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "bytes",
+     "name": "inputProof",
+     "type": "bytes"
+    }
+   ],
+   "name": "scan",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "internalType": "uint8",
+     "name": "i",
+     "type": "uint8"
+    }
+   ],
+   "name": "scanAnswer",
+   "outputs": [
+    {
+     "internalType": "ebool",
+     "name": "",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "startSolo",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "address",
+     "name": "player",
+     "type": "address"
+    },
+    {
+     "internalType": "uint8",
+     "name": "i",
+     "type": "uint8"
+    }
+   ],
+   "name": "tipAnswer",
+   "outputs": [
+    {
+     "internalType": "ebool",
+     "name": "",
+     "type": "bytes32"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [
+    {
+     "internalType": "uint8",
+     "name": "target",
+     "type": "uint8"
+    },
+    {
+     "internalType": "externalEuint8",
+     "name": "d0",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "externalEuint8",
+     "name": "d1",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "externalEuint8",
+     "name": "d2",
+     "type": "bytes32"
+    },
+    {
+     "internalType": "bytes",
+     "name": "inputProof",
+     "type": "bytes"
+    }
+   ],
+   "name": "trySafe",
+   "outputs": [],
+   "stateMutability": "nonpayable",
+   "type": "function"
+  }
+ ]
+}

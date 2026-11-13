@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { useGame } from '../game/store';
+import { useGame, type StepView } from '../game/store';
 import { rt } from '../game/runtime';
 import { doAction } from '../game/actions';
 import { input } from '../game/input';
 import { sfx } from '../game/sfx';
 import { short } from '../web3/heistClient';
+import { EXPLORER } from '../web3/realClient';
 import { Minimap } from './Minimap';
 import { ObjectiveBanner } from './Objective';
 import { Speedometer } from './Speedometer';
@@ -66,16 +67,22 @@ function Scramble({ text, active }: { text: string; active: boolean }) {
 }
 
 export function Stepper() {
-  const view = useGame(s => s.stepper);
-  if (!view) return null;
+  const jobs = useGame(s => s.jobs);
+  if (!jobs.length) return null;
+  return <div className="steppers">{jobs.map(v => <StepJob key={v.id} view={v} />)}</div>;
+}
+
+function StepJob({ view }: { view: StepView }) {
   return (
     <div className="stepper panel" role="status" aria-live="polite">
       <div className="st-title"><LockIcon /> {view.title}</div>
+      {view.steps.some(s => s.state === 'active' && (s.secs ?? 0) >= 3) && <div className="st-paused">Clock paused while Zama computes on encrypted data</div>}
       <ol>
         {view.steps.map((s, i) => (
           <li key={i} className={s.state}>
             <span className="dot" />
             <span>{s.l}{s.d && <span className="d">{s.d}</span>}</span>
+            {s.state === 'active' && s.secs !== undefined && s.secs > 0 && <span className="secs">{s.secs}s</span>}
           </li>
         ))}
       </ol>
@@ -135,9 +142,20 @@ export function Hud() {
       <button className="quality" onClick={() => g.setQuality(g.quality === 'low' ? 'medium' : g.quality === 'medium' ? 'high' : 'low')} title="Graphics quality">
         Graphics: {g.quality === 'low' ? 'Low' : g.quality === 'medium' ? 'Medium' : 'High'}
       </button>
-      <button className="wallet" onClick={() => { const m = !g.muted; sfx.setMuted(m); g.set({ muted: m }); }} title="Toggle sound">
-        <i /> 0x7A3c…9F21 · Sepolia {g.muted ? '· muted' : ''}
+      {g.mode === 'onchain' && g.player && !g.tutorial
+        ? <a className="wallet" href={`${EXPLORER}/address/${g.player.address}`} target="_blank" rel="noreferrer" title="Your wallet on Sepolia: every move is a transaction you can open">
+            <i /> {short(g.player.address)} · Sepolia{g.player.kind === 'burner' ? ' · burner' : ''}
+          </a>
+        : <span className="wallet practice" title="Practice: same rules, the secrets stay in your browser and nothing is sent onchain"><i /> Practice · offline</span>}
+      <button className="sound" onClick={() => { const m = !g.muted; sfx.setMuted(m); g.set({ muted: m }); }} title="Toggle sound">
+        Sound: {g.muted ? 'off' : 'on'}
       </button>
+      {!g.sealed && g.chainError && g.phase === 'explore' && (
+        <div className="chain-error panel" role="alert">
+          <p>{g.chainError}</p>
+          <button onClick={() => g.retrySeal()}>Try again</button>
+        </div>
+      )}
 
       <div className="hud-bl">
         <div className="radar-row"><Minimap /><MapKey /></div>

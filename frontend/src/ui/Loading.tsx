@@ -4,7 +4,7 @@ import { useGame } from '../game/store';
 
 const TIPS = [
   'Which target holds the gold, and where the roadblocks are, is sealed onchain. Nobody can read them, not even the deployer.',
-  'Ping the scanner: hot means the gold is within two blocks.',
+  'Scan with Q: near means the gold is within three blocks.',
   'Informants answer on encrypted data. The police never learn what you asked.',
   'Your getaway route is encrypted in the browser before it leaves your machine.',
 ];

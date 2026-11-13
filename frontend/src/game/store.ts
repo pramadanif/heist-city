@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { MockHeistClient, type HeistClient, type Revealed, type Step } from '../web3/heistClient';
+import { RealHeistClient } from '../web3/realClient';
+import type { Player } from '../web3/wallet';
 import { cellRisk, type Intel, type Ping } from './logic';
 import { INFORMANT_NAMES, possibleVaults } from './clues';
 import { LOCK, type Attempt, type Code } from './lock';
@@ -12,13 +14,19 @@ export type CamMode = 'orbit' | 'prologue' | 'switch' | 'phone' | 'follow' | 'to
 export type Quality = 'low' | 'medium' | 'high';
 const savedQuality = (() => { try { return (localStorage.getItem('heist.quality') as Quality) || 'medium'; } catch { return 'medium'; } })();
 
-export interface StepView { title: string; steps: (Step & { state: 'todo' | 'active' | 'done' })[] }
+export interface StepView { id?: number; title: string; steps: (Step & { state: 'todo' | 'active' | 'done' | 'error'; secs?: number })[] }
+export type PlayMode = 'practice' | 'onchain';
 export interface IntelEntry { id: number; title: string; value: string; tone: string; revealed: boolean }
 /** The latest clue and what it changed, for the radar, the casebook and the informant's answer. */
 export interface ClueNews { kind: 'scan' | 'tip'; title: string; ruledOut: number; left: number; risky: number; clear: number; at: number }
 
 interface GameState {
   phase: Phase;
+  /** practice keeps the secrets in the browser (MockHeistClient); onchain plays against HeistCity.sol on Sepolia */
+  mode: PlayMode;
+  player: Player | null;
+  /** the last chain error, shown to the player with a retry */
+  chainError: string | null;
   camMode: CamMode;
   client: HeistClient;
   cash: number;
@@ -33,7 +41,12 @@ interface GameState {
   target: number | null;
   route: number[];
   sealed: boolean;
+  /** the first running job, for the HUD bits that only need to know something is happening */
   stepper: StepView | null;
+  /** every running chain job: onchain, scans, tips and safe guesses can be in flight at the same time */
+  jobs: StepView[];
+  /** a scan is in flight (one at a time: the scanner is a single gadget) */
+  scanning: boolean;
   toast: string | null;
   prompt: string | null;
   planOpen: boolean;
@@ -65,6 +78,8 @@ interface GameState {
   setQuality: (q: Quality) => void;
 
   startSolo: (opts?: { tutorial?: boolean }) => Promise<void>;
+  /** try startSolo again after a chain error (the city is not sealed yet) */
+  retrySeal: () => Promise<void>;
   /** ends (or skips) the bridge briefing and starts the round */
   endPrologue: () => Promise<void>;
   ping: (r: number, c: number) => Promise<void>;
@@ -87,25 +102,66 @@ interface GameState {
   set: (p: Partial<GameState>) => void;
 }
 
+/** Wallet and RPC errors in words a player understands. */
+function chainMessage(e: unknown): string {
+  const m = String((e as { shortMessage?: string; message?: string })?.shortMessage ?? (e as Error)?.message ?? e);
+  if (/insufficient funds/i.test(m)) return 'Out of test ETH. Top up your wallet and try again.';
+  if (/user rejected|denied/i.test(m)) return 'You cancelled in your wallet. Nothing was sent.';
+  if (/WrongPhase|RoundExpired/i.test(m)) return 'This round ended onchain. Start a new one.';
+  if (/network|fetch|timeout|ECONN/i.test(m)) return 'Sepolia is not answering. Check your connection and try again.';
+  return 'The transaction did not go through. Try again.';
+}
+
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const countPossible = (pings: Ping[], intel: Intel[]) => possibleVaults(pings, intel).filter(Boolean).length;
 const countRisk = (intel: Intel[], kind: 'risky' | 'safe') => { let n = 0; for (let i = 0; i < 64; i++) if (cellRisk(i >> 3, i & 7, intel) === kind) n++; return n; };
 let stepQueue: Promise<void> = Promise.resolve();
+let jobId = 0;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let logId = 0;
 let mapShown = false;
 let prologueSeen = false;
 let spottedUntil = 0; // the briefing plays once per session; replays go straight to the city
+let sightings = 0; // the contract stops counting patrol sightings at 5 a round
+const MAX_SIGHTINGS = 5;
 
 export const useGame = create<GameState>((set, get) => {
+  /** Show a job: replace it in the list of running ones (by id) and keep `stepper` pointing at the first. */
+  const showJob = (view: StepView | null, id: number) => set(s => {
+    const jobs = s.jobs.filter(j => j.id !== id);
+    if (view) jobs.push({ ...view, id });
+    jobs.sort((a, b) => (a.id ?? 0) - (b.id ?? 0));
+    return { jobs, stepper: jobs[0] ?? null };
+  });
+
   const runSteps = (title: string, steps: Step[]) => {
-    stepQueue = stepQueue.then(async () => {
+    // practice steps are a short animation and stay in order; real chain jobs run side by side
+    const real = steps.some(s => s.wait);
+    const id = ++jobId;
+    const job = (real ? Promise.resolve() : stepQueue).then(async () => {
       const view: StepView = { title, steps: steps.map(s => ({ ...s, state: 'todo' as const })) };
+      const set = (p: { stepper: StepView | null }) => showJob(p.stepper, id);
       set({ stepper: view });
       for (let i = 0; i < steps.length; i++) {
         view.steps = view.steps.map((s, j) => ({ ...s, state: j < i ? 'done' : j === i ? 'active' : 'todo' }));
         set({ stepper: { ...view } });
-        await sleep(steps[i].ms ?? 650);
+        const work = steps[i].wait;
+        if (work) {
+          // real chain work: count the seconds on the line and stop the game clock until it settles
+          const t0 = performance.now();
+          const tick = setInterval(() => {
+            view.steps = view.steps.map((s, j) => (j === i ? { ...s, secs: Math.round((performance.now() - t0) / 1000) } : s));
+            set({ stepper: { ...view } });
+          }, 1000);
+          rt.chainBusy++;
+          try { await work(); } catch (e) {
+            view.steps = view.steps.map((s, j) => (j === i ? { ...s, state: 'error' } : s));
+            set({ stepper: { ...view } });
+            await sleep(1600);
+            set({ stepper: null });
+            throw e;
+          } finally { clearInterval(tick); rt.chainBusy--; }
+        } else await sleep(steps[i].ms ?? 650);
         sfx.step();
       }
       view.steps = view.steps.map(s => ({ ...s, state: 'done' as const }));
@@ -113,7 +169,20 @@ export const useGame = create<GameState>((set, get) => {
       await sleep(550);
       set({ stepper: null });
     });
-    return stepQueue;
+    // one failed job must not jam every later one
+    if (!real) stepQueue = job.catch(() => {});
+    return job;
+  };
+
+  /** Run a chain action; on failure undo the busy flag, tell the player in plain words and return null. */
+  const guard = async <T,>(fn: () => Promise<T>, undo?: Partial<GameState>): Promise<T | null> => {
+    try { return await fn(); } catch (e) {
+      console.error(e);
+      const msg = chainMessage(e);
+      set({ busy: false, chainError: msg, ...undo });
+      get().showToast(msg, 5200);
+      return null;
+    }
   };
 
   const addLog = async (title: string, value: string, tone: string) => {
@@ -124,12 +193,19 @@ export const useGame = create<GameState>((set, get) => {
     set(s => ({ log: s.log.map(e => (e.id === entry.id ? { ...e, revealed: true } : e)) }));
   };
 
+  /** startSolo on the client; on failure the city stays open and the HUD offers a retry. */
+  const seal = async () => {
+    const ok = await guard(async () => { await get().client.startSolo(runSteps); return true; });
+    if (ok) set({ sealed: true, chainError: null });
+  };
+
   return {
-    phase: 'start', camMode: 'orbit', client: new MockHeistClient(),
+    retrySeal: async () => { if (!get().sealed && get().phase === 'explore') { set({ chainError: null }); await seal(); } },
+    phase: 'start', camMode: 'orbit', client: new MockHeistClient(), mode: 'practice', player: null, chainError: null,
     cash: 1500, heat: 0, roadblocks: 3, startedAt: 0,
     pings: [], intel: [], log: [], askedInformants: [],
     target: null, route: [], sealed: false,
-    stepper: null, toast: null, prompt: null, planOpen: false, mapOpen: false, mapIntro: false, dialog: null, casebookOpen: false, lastClue: null, timeAtCommit: 0,
+    stepper: null, jobs: [], scanning: false, toast: null, prompt: null, planOpen: false, mapOpen: false, mapIntro: false, dialog: null, casebookOpen: false, lastClue: null, timeAtCommit: 0,
     cracked: [], lockTries: {}, lockedOut: [], lockOpen: null,
     revealed: null, resultOpen: false, muted: false, busy: false, quality: savedQuality, ready: false, phoneOpen: false, tutorial: false, tutStep: 0,
     openPhone: () => { const s = get(); if (s.phase === 'explore' && !s.planOpen && !s.dialog && s.camMode === 'follow') set({ phoneOpen: true, camMode: 'phone' }); },
@@ -151,9 +227,12 @@ export const useGame = create<GameState>((set, get) => {
     startSolo: async (opts = {}) => {
       sfx.unlock();
       mapShown = false;
-      rt.timeLeft = 300; rt.revealT = -1;
+      rt.timeLeft = 300; rt.revealT = -1; sightings = 0;
       // tutorial: the gold is in the bank next to the spawn and the Bridge is clear, so following the guide wins
-      const client = new MockHeistClient(opts.tutorial ? { gold: 0, roadblocks: [idx(1, 6), idx(6, 6), idx(0, 3)] } : undefined);
+      const { mode, player } = get();
+      const client: HeistClient = !opts.tutorial && mode === 'onchain' && player
+        ? new RealHeistClient(player.signer, player.address)
+        : new MockHeistClient(opts.tutorial ? { gold: 0, roadblocks: [idx(1, 6), idx(6, 6), idx(0, 3)] } : undefined);
       const brief = !opts.tutorial && !prologueSeen;
       prologueSeen = prologueSeen || brief;
       set({
@@ -165,40 +244,40 @@ export const useGame = create<GameState>((set, get) => {
         tutorial: !!opts.tutorial, tutStep: 0,
       });
       if (brief) return; // the city is sealed when the briefing ends
-      await client.startSolo(runSteps);
-      set({ sealed: true });
+      await seal();
     },
 
     endPrologue: async () => {
       const s = get();
       if (s.camMode !== 'prologue') return;
       set({ camMode: 'switch' });
-      await s.client.startSolo(runSteps);
-      set({ sealed: true });
+      await seal();
     },
 
     ping: async (r, c) => {
       const s = get();
-      if (s.phase !== 'explore' || s.pings.length >= 3 || s.busy) return;
-      set({ busy: true, heat: s.heat + 1 });
+      if (s.phase !== 'explore' || s.pings.length >= 3 || s.scanning || !s.sealed) return;
+      set({ scanning: true, heat: s.heat + 1 });
       sfx.ping();
       window.dispatchEvent(new CustomEvent('heist:ping-start', { detail: { r, c } }));
-      const result = await s.client.ping(r, c, runSteps);
-      const before = countPossible(s.pings, s.intel);
-      set(st => ({ pings: [...st.pings, { r, c, result }], busy: false, roadblocks: s.client.handles.roadblocks.length }));
+      const result = await guard(() => s.client.ping(r, c, runSteps), { heat: s.heat, scanning: false });
+      if (!result) return;
+      const st0 = get(), before = countPossible(st0.pings, st0.intel);
+      set(st => ({ pings: [...st.pings, { r, c, result }], scanning: false, roadblocks: s.client.handles.roadblocks.length }));
       const after = countPossible(get().pings, get().intel);
       set({ lastClue: { kind: 'scan', title: `Scan ${get().pings.length}: ${result}`, ruledOut: before - after, left: after, risky: 0, clear: 0, at: performance.now() } });
       window.dispatchEvent(new CustomEvent('heist:ping-result', { detail: result }));
       const msg = { NEAR: 'Near. The gold is within 3 blocks.', FAR: 'Far. The gold is 4 or more blocks away.' }[result];
       get().showToast(msg);
-      await addLog(`Ping #${get().pings.length}`, result, result);
+      await addLog(`Scan #${get().pings.length}`, result, result);
     },
 
     ask: async (kind, exit) => {
       const s = get();
       if (s.askedInformants.includes(kind) || s.askedInformants.length >= 2 || s.cash < 500) return null;
       set({ cash: s.cash - 500, heat: s.heat + 1, askedInformants: [...s.askedInformants, kind] });
-      const answer = await s.client.askInformant(kind, exit, runSteps);
+      const answer = await guard(() => s.client.askInformant(kind, exit, runSteps), { cash: s.cash, heat: s.heat, askedInformants: s.askedInformants });
+      if (answer === null) return null;
       const item: Intel = kind === 'kid' ? { kind, answer, exit } : { kind, answer };
       const st0 = get(), before = countPossible(st0.pings, st0.intel), risky0 = countRisk(st0.intel, 'risky'), clear0 = countRisk(st0.intel, 'safe');
       set(st => ({ intel: [...st.intel, item], roadblocks: s.client.handles.roadblocks.length }));
@@ -218,7 +297,8 @@ export const useGame = create<GameState>((set, get) => {
       const s = get(), vault = s.lockOpen;
       if (vault === null || s.busy || s.cracked.includes(vault) || s.lockedOut.includes(vault)) return;
       set({ busy: true });
-      const f = await s.client.tryLock(vault, guess, runSteps);
+      const f = await guard(() => s.client.tryLock(vault, guess, runSteps));
+      if (!f) return;
       const tries = [...(get().lockTries[vault] ?? []), { guess, ...f }];
       set(st => ({ busy: false, lockTries: { ...st.lockTries, [vault]: tries } }));
       if (f.exact === LOCK.digits) {
@@ -237,12 +317,13 @@ export const useGame = create<GameState>((set, get) => {
 
     spotted: async why => {
       const s = get();
-      if (s.phase !== 'explore' || s.tutorial || !s.sealed || performance.now() < spottedUntil) return;
+      if (s.phase !== 'explore' || s.tutorial || !s.sealed || performance.now() < spottedUntil || sightings >= MAX_SIGHTINGS) return;
       spottedUntil = performance.now() + 15000; // one report per patrol encounter, not one per frame
+      sightings++;
       set({ heat: s.heat + 1 });
       sfx.siren();
       get().showToast(`Spotted by a patrol: ${why}. The police seal another roadblock.`, 3600);
-      await s.client.spotted(runSteps);
+      await guard(() => s.client.spotted(runSteps));
       set({ roadblocks: s.client.handles.roadblocks.length });
     },
 
@@ -255,8 +336,11 @@ export const useGame = create<GameState>((set, get) => {
     commit: async () => {
       const s = get();
       if (s.target === null) return;
+      // a scan or guess still in flight would land after the plan and be refused onchain
+      if (s.jobs.some(j => j.steps.some(st => st.wait))) { get().showToast('Wait for your answers to come in, then pull the heist.', 3600); return; }
       set({ planOpen: false, casebookOpen: false, phase: 'resolving', heat: s.heat + 1, timeAtCommit: s.tutorial ? 300 : rt.timeLeft });
-      const revealed = await s.client.commitAndResolve(s.target, s.route, runSteps);
+      const revealed = await guard(() => s.client.commitAndResolve(s.target!, s.route, runSteps), { phase: 'explore' });
+      if (!revealed) return;
       set({ revealed, phase: 'reveal', camMode: 'heist' });
     },
 

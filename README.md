@@ -1,41 +1,104 @@
 # Heist City
 
-A third-person heist game set in Paris, built for the **Zama Developer Program, Mainnet Season 5: Confidential Gaming**.
+A third-person heist game set in Paris, built on the Zama Protocol for the **Zama Developer Program, Mainnet Season 5:
+Confidential Gaming**.
 
-The city hides the gold. The police hide the roadblocks. You hide your getaway route.
-On a public blockchain every one of those secrets would be readable, so the game could not exist. With the Zama Protocol (FHEVM) they stay encrypted onchain until the heist is resolved, and then every secret is decrypted publicly so anyone can verify the round.
+The city hides the gold. The police hide their roadblocks. Every safe hides its code. You hide your getaway.
+On a normal blockchain all four would be public and the game would be over before it started. Here they stay
+encrypted onchain the whole round, the outcome is computed on ciphertext, and only then is everything revealed so
+anyone can check it.
 
-> **Status:** playable 3D prototype. Encryption and Sepolia transactions are simulated in the browser by `MockHeistClient`; the `HeistCity.sol` contract and the real client are the next milestone (see [HEIST_CITY_PLAN.md](HEIST_CITY_PLAN.md)).
+- **Contract:** `HeistCity` on Sepolia,
+  [`0x68a986fdA114dFF9cA92368FcD7EA1c53e9ac2F3`](https://sepolia.etherscan.io/address/0x68a986fdA114dFF9cA92368FcD7EA1c53e9ac2F3)
+- **Play:** open the game, choose **Play → Play onchain**. A wallet is made in your browser and topped up with test
+  ETH, so you need no extension and no faucet. **Practice** plays the same rules offline.
 
-## How a round works
+## What stays secret, and from whom
 
-1. **Sealed by the city.** The gold target (1 of 8 buildings) and three roadblocks (on an 8×8 grid) are drawn with onchain randomness and stored encrypted.
-2. **Explore.** Walk or drive through the quarter around the Arc de Triomphe. Ping the scanner to learn whether the gold is hot, warm or cold, and pay informants for yes/no tips. Every answer is computed on ciphertext and only you can decrypt it.
-3. **Plan.** Pick a target and draw an escape route to an exit. Target and route are encrypted in the browser before they are sent.
-4. **Reveal.** The contract computes "caught?" and "success?" homomorphically, then everything is decrypted publicly and the getaway plays out. A Verify panel recomputes the result from the public values.
+| Secret | Drawn by | Who can read it during the round |
+| --- | --- | --- |
+| Which of the 8 targets holds the gold | `FHE.randEuint8(8)` | nobody, not even the deployer |
+| The police roadblocks (3 at start, more as you act) | `FHE.randEuint8(64)` | nobody |
+| Each target's 3-digit safe code | `FHE.randEuint8(8) + 1`, per digit | nobody |
+| Your plan: target and route, padded to 8 cells | encrypted in your browser | nobody |
+| The answers to your scans, tips and safe guesses | computed on ciphertext | you alone (`FHE.allow`) |
 
-## Run it locally
+## A round
+
+1. **The city seals itself.** `startSolo()` draws the gold and three roadblocks onchain. The ACL lets the contract
+   use them and no one read them.
+2. **Detective work.** Walk or drive around the Arc de Triomphe.
+   - **Scan** (`Q`): is the gold within 3 blocks of you? Your cell is encrypted in the browser; the contract computes
+     the Manhattan distance on ciphertext and returns an encrypted yes/no only you can decrypt.
+   - **Informants** (`E`): yes/no tips computed on the hidden state, such as "is any roadblock in the north half?".
+   - **Safes**: a target can only be hit once its safe is open. Each guess is scored like Mastermind (right digit in
+     the right place, right digit in the wrong place) without the code ever being decrypted. Seven misses and the
+     alarm adds two roadblocks.
+3. **The police react.** Every action is a public transaction, so the police seal one more encrypted roadblock each
+   time. They see *that* you acted, never *what you learned*. That is the core tension, and it only exists because
+   of FHE: on a transparent chain the police would read your answers.
+4. **The heist.** You commit your target and route, encrypted. `resolve()` checks, still on ciphertext, that the
+   route is legal, whether any cell hits a roadblock, and whether you took the right, opened target.
+5. **The reveal.** Every secret of the round becomes publicly decryptable. `finalize()` checks the Zama KMS
+   signatures with `FHE.checkSignatures` and records the result. The browser recomputes the outcome from the revealed
+   values and shows whether it matches.
+
+## Why the result can be trusted
+
+- **Fair draws.** The gold, the roadblocks and the safe codes come from the FHEVM random generator, and every bound
+  is a power of two, so there is no modulo bias. The deployer has no key to read them.
+- **No early peeking.** The ACL gives each answer to the player alone. Tests check that other players and the
+  deployer cannot decrypt anything.
+- **Verifiable outcome.** After `resolve()` all secrets are public. `finalize()` only accepts cleartexts signed by
+  the KMS, and runs once per round. Anyone can call `resolve` and `finalize`, so a player cannot stall a lost round.
+- **Cheating the route does not help.** An illegal route (a jump, padding in the middle, not ending at an exit)
+  counts as caught.
+
+The honest limits are written down in [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## The waiting
+
+Zama computes on encrypted data asynchronously. On Sepolia an answer usually takes one to three minutes to come back.
+The game is built for it: the clock stops while the city is computing, a panel shows each step live, and scans, tips
+and safe guesses can be in flight at the same time while you keep moving.
+
+## Repository
+
+| Path | What |
+| --- | --- |
+| [contracts/](contracts) | `HeistCity.sol`, 59 Hardhat tests on the FHEVM mock (99% statement coverage), a Sepolia end-to-end test |
+| [frontend/](frontend) | the game: React, three.js through React Three Fiber, zustand |
+| [frontend/src/game/](frontend/src/game) | the rules, mirrored by the contract and used to re-check a finished round |
+| [frontend/src/web3/](frontend/src/web3) | `RealHeistClient` (Sepolia + Zama relayer), `MockHeistClient` (practice), the burner wallet |
+| [frontend/api/fund.ts](frontend/api/fund.ts) | the sponsor that tops up burner wallets with test ETH |
+
+## Run it
 
 ```bash
-cd frontend
+cd contracts
 npm install
-npm run dev       # http://localhost:5173
-npm test          # game-rule unit tests
-npm run build
+npm test                                   # 59 tests, prints the HCU each transaction uses
+npx hardhat test --network sepolia test/HeistCitySepolia.ts   # one real round on Sepolia
+
+cd ../frontend
+npm install
+npm run dev                                # http://localhost:5173
+npm test
 ```
 
-Controls: `WASD` move · `Shift` run · drag to look · `F` enter/exit car · `Q` ping · `E` talk · `M` city map and planner. A Graphics button in the HUD switches Low / Medium / High.
+To let `npm run dev` top up burner wallets, start it with `SPONSOR_KEY=<a funded Sepolia test key>` in the
+environment. On Vercel, set the same variable for the `api/fund` function. Without it, players use their own wallet
+or Practice.
 
-## Tech
-
-- React 18, TypeScript, Vite
-- three.js through React Three Fiber, drei and postprocessing (SMAA, bloom, ACES tone mapping, N8AO on High)
-- zustand for game state; pure game rules in `src/game/logic.ts` mirror what the contract will compute
+Controls: `WASD` move, `Shift` run, drag to look, `F` car, `Q` scan, `E` talk or open a safe, `C` casebook, `M` map
+and planner, `P` phone.
 
 ## Assets
 
-All 3D models, textures and the sky are used under CC0, CC BY 4.0 or MIT licenses. See [frontend/public/models/LICENSES.md](frontend/public/models/LICENSES.md) for sources and the required credits.
+All 3D models, textures, music and sounds are used under CC0, CC BY 3.0/4.0 or MIT licenses; the in-game Credits
+page and [frontend/public/models/LICENSES.md](frontend/public/models/LICENSES.md) list every source.
 
 ## License
 
-Code: [MIT](LICENSE). Third-party assets keep their own licenses.
+Code: [MIT](LICENSE). Third-party assets keep their own licenses. The contracts folder started from
+[zama-ai/fhevm-hardhat-template](https://github.com/zama-ai/fhevm-hardhat-template) (BSD-3-Clause-Clear).

@@ -179,7 +179,7 @@ export function Player() {
         : near.car ? 'F|Get in the car'
         : rt.mode === 'drive' && Math.abs(rt.cv) < 4 ? 'F|Get out' : null;
       if (prompt !== g.prompt) g.set({ prompt });
-      if (!g.tutorial && !g.phoneOpen && !g.mapOpen && g.camMode === 'follow') rt.timeLeft = Math.max(0, rt.timeLeft - dt);
+      if (!g.tutorial && !g.phoneOpen && !g.mapOpen && g.camMode === 'follow' && rt.chainBusy === 0) rt.timeLeft = Math.max(0, rt.timeLeft - dt);
     } else if (g.prompt) g.set({ prompt: null });
 
     // camera

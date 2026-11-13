@@ -58,8 +58,10 @@ The honest limits are written down in [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## The waiting
 
-Zama computes on encrypted data asynchronously. On Sepolia an answer usually takes one to three minutes to come back.
-The game is built for it: the clock stops while the city is computing, a panel shows each step live, and scans, tips
+Zama computes on encrypted data asynchronously. Measured on Sepolia, a scan comes back in about 16 seconds: about
+7 s to encrypt your cell and get its input proof, one block (about 12 s, partly overlapping) for the transaction, and
+about 3 s for the relayer to decrypt the answer for you. When the Zama testnet relayer is busy it answers 503 and the
+same answer has taken two to five minutes; the client keeps retrying. The game is built for both: the clock stops while the city is computing, a panel shows each step live, and scans, tips
 and safe guesses can be in flight at the same time while you keep moving.
 
 ## Repository

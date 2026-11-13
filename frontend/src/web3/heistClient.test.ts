@@ -15,7 +15,15 @@ describe('police reinforcements', () => {
     await c.spotted(run);
     expect(c.handles.roadblocks).toHaveLength(MockHeistClient.START_ROADBLOCKS + 3);
     const r = await c.commitAndResolve(0, [idx(4, 0)], run);
-    expect(new Set(r.roadblocks).size).toBe(r.roadblocks.length); // never two on one cell
+    for (const b of r.roadblocks) expect(b).toBeGreaterThanOrEqual(0), expect(b).toBeLessThan(64);
+  });
+  it('stops at the contract caps: 5 sightings, 16 roadblocks', async () => {
+    const c = new MockHeistClient();
+    await c.startSolo(run);
+    for (let i = 0; i < 8; i++) await c.spotted(run);
+    expect(c.handles.roadblocks).toHaveLength(MockHeistClient.START_ROADBLOCKS + MockHeistClient.MAX_SIGHTINGS);
+    for (let v = 0; v < 8; v++) for (let i = 0; i < LOCK.tries; i++) await c.tryLock(v, [1, 2, 3], run);
+    expect(c.handles.roadblocks).toHaveLength(MockHeistClient.MAX_ROADBLOCKS);
   });
   it('the tutorial keeps its fixed, beatable layout', async () => {
     const c = new MockHeistClient({ gold: 0, roadblocks: [idx(1, 6), idx(6, 6), idx(0, 3)] });
@@ -24,17 +32,15 @@ describe('police reinforcements', () => {
     expect(c.handles.roadblocks).toHaveLength(3);
     expect((await c.commitAndResolve(0, [idx(4, 0)], run)).outcome).toBe('escape');
   });
-  it('a lock answers like Mastermind and its alarm seals two more roadblocks', async () => {
+  it('a safe answers like Mastermind and its last try seals two more roadblocks', async () => {
     const c = new MockHeistClient();
     await c.startSolo(run);
-    // find the code by brute force through the answers: the right guess gives all exact
-    let found = false;
-    for (let a = 1; a <= 8 && !found; a++) for (let b = 1; b <= 8 && !found; b++) for (let d = 1; d <= 8 && !found; d++) {
-      if ((await c.tryLock(3, [a, b, d], run)).exact === LOCK.digits) found = true;
-    }
-    expect(found).toBe(true);
     const before = c.handles.roadblocks.length;
-    await c.lockAlarm(3, run);
+    for (let i = 0; i < LOCK.tries; i++) await c.tryLock(3, [1, 2, 3], run);
     expect(c.handles.roadblocks.length).toBe(before + LOCK.alarmRoadblocks);
+    const r = await c.commitAndResolve(0, [idx(4, 0)], run);
+    const alarm = r.roadblocks.slice(-LOCK.alarmRoadblocks);
+    // live roadblocks unless 1 2 3 happened to be the code, then slots that block nothing
+    expect(alarm.every(b => b < 64) || alarm.every(b => b === MockHeistClient.NO_ROADBLOCK)).toBe(true);
   });
 });

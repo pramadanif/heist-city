@@ -68,7 +68,8 @@ export function routeValid(target: number | null, route: number[]): boolean {
   if (target === null || route.length === 0 || route.length > MAX_ROUTE) return false;
   let prev = idx(VAULTS[target].r, VAULTS[target].c);
   for (const cell of route) { if (!adjacent(prev, cell)) return false; prev = cell; }
-  return isExitCell(route[route.length - 1]) && new Set(route).size === route.length;
+  // no rule against revisiting a cell, same as HeistCity.sol; the planner (nextCells) never offers one anyway
+  return isExitCell(route[route.length - 1]);
 }
 
 export function resolveOutcome(target: number, route: number[], gold: number, roadblocks: number[]) {

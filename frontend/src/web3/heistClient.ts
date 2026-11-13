@@ -22,13 +22,13 @@ export interface HeistClient {
   askInformant(kind: Intel['kind'], exit: number, run: StepRunner): Promise<boolean>;
   /** a patrol saw something: the police seal one more roadblock (a public transaction, an encrypted cell) */
   spotted(run: StepRunner): Promise<void>;
-  /** one guess at a target's vault lock: exact and near counts, computed on ciphertext, decrypted for the player */
+  /** one guess at a target's safe: exact and near counts, computed on ciphertext, decrypted for the player.
+   *  The last try always adds LOCK.alarmRoadblocks slots, live only if the safe stayed shut (trySafe in HeistCity.sol). */
   tryLock(vault: number, guess: Code, run: StepRunner): Promise<Feedback>;
-  /** the lock's tries ran out: it seals and the police add roadblocks */
-  lockAlarm(vault: number, run: StepRunner): Promise<void>;
   commitAndResolve(target: number, route: number[], run: StepRunner): Promise<Revealed>;
 }
 
+const rand64 = () => crypto.getRandomValues(new Uint8Array(1))[0] & 63;
 const hex = (n: number) => '0x' + Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
 export const short = (h: string) => h.slice(0, 6) + '…' + h.slice(-4);
 
@@ -37,6 +37,12 @@ export class MockHeistClient implements HeistClient {
   readonly handles = { gold: hex(32), roadblocks: [hex(32), hex(32), hex(32)] };
   /** Every scan and tip is a public transaction, so the police react to it: one more sealed roadblock each. */
   static readonly START_ROADBLOCKS = 3;
+  /** Same caps as HeistCity.sol. */
+  static readonly MAX_ROADBLOCKS = 16;
+  static readonly MAX_SIGHTINGS = 5;
+  /** An alarm slot that blocks nothing (NO_ROADBLOCK in the contract). */
+  static readonly NO_ROADBLOCK = 254;
+  #sightings = 0;
   #gold = 0;
   #roadblocks: number[] = [];
   /** The tutorial passes known secrets so the walkthrough always ends in a clean getaway. */
@@ -44,12 +50,11 @@ export class MockHeistClient implements HeistClient {
 
   #tx(fn: string, note: string) { const hash = hex(32); this.txs.push({ fn, hash, note }); return hash; }
 
-  /** Stand-in for one more FHE.randEuint8(64) roadblock. The guided tutorial keeps its fixed, beatable layout. */
-  #reinforce() {
-    if (this.fixed) return false;
-    const taken = new Set([...this.#roadblocks, ...VAULTS.map(v => v.r * 8 + v.c)]);
-    const free = Array.from({ length: 64 }, (_, i) => i).filter(i => !taken.has(i));
-    this.#roadblocks.push(free[crypto.getRandomValues(new Uint32Array(1))[0] % free.length]);
+  /** Stand-in for one more FHE.randEuint8(64) roadblock: any cell, repeats possible, as onchain. The guided tutorial
+   *  keeps its fixed, beatable layout. */
+  #reinforce(cell = rand64()) {
+    if (this.fixed || this.#roadblocks.length >= MockHeistClient.MAX_ROADBLOCKS) return false;
+    this.#roadblocks.push(cell);
     this.handles.roadblocks.push(hex(32));
     return true;
   }
@@ -62,28 +67,35 @@ export class MockHeistClient implements HeistClient {
     return c;
   }
 
+  #tries = new Map<number, number>();
+  #opened = new Set<number>();
+
   async tryLock(vault: number, guess: Code, run: StepRunner) {
-    const h = this.#tx(`tryLock(${VAULTS[vault].short}, encGuess)`, `${LOCK.digits} × externalEuint8`);
+    const h = this.#tx(`trySafe(${VAULTS[vault].short}, encGuess)`, `${LOCK.digits} × externalEuint8`);
     await run('Trying the safe code', [
       { l: 'Encrypting your guess in the browser', d: `${LOCK.digits} × externalEuint8 + input proof`, ms: 320 },
       { l: 'Checked against the secret code, still encrypted', d: `${short(h)} · eq · min(counts) · sum`, ms: 420 },
       { l: 'Decrypted for you alone', d: 'nobody else learns how close you are', ms: 300 },
     ]);
-    return lockFeedback(guess, this.#code(vault));
-  }
-
-  async lockAlarm(vault: number, run: StepRunner) {
-    let added = 0;
-    for (let k = 0; k < LOCK.alarmRoadblocks; k++) if (this.#reinforce()) added++;
-    const h = this.#tx(`lockAlarm(${VAULTS[vault].short})`, `the safe locked for good, ${added} more roadblocks`);
-    await run('Alarm', [
-      { l: `The safe at ${VAULTS[vault].name} locked for good`, d: short(h) },
-      { l: `The police seal ${added} more roadblocks`, d: `${added} × randEuint8(64)` },
-    ]);
+    const f = lockFeedback(guess, this.#code(vault));
+    if (f.exact === LOCK.digits) this.#opened.add(vault);
+    const tries = (this.#tries.get(vault) ?? 0) + 1;
+    this.#tries.set(vault, tries);
+    if (tries === LOCK.tries) {
+      // as onchain: the slots are always added, so nobody can tell from the chain whether the safe opened
+      const live = !this.#opened.has(vault);
+      for (let k = 0; k < LOCK.alarmRoadblocks; k++) this.#reinforce(live ? rand64() : MockHeistClient.NO_ROADBLOCK);
+      if (live) await run('Alarm', [
+        { l: `The safe at ${VAULTS[vault].name} locked for good`, d: short(h) },
+        { l: `The police seal ${LOCK.alarmRoadblocks} more roadblocks`, d: `${LOCK.alarmRoadblocks} × randEuint8(64)` },
+      ]);
+    }
+    return f;
   }
 
   async spotted(run: StepRunner) {
-    if (!this.#reinforce()) return;
+    if (this.#sightings >= MockHeistClient.MAX_SIGHTINGS || !this.#reinforce()) return;
+    this.#sightings++;
     const h = this.#tx('reportSighting()', 'a patrol saw you: randEuint8(64) seals another roadblock');
     await run('Spotted by a patrol', [
       { l: 'The police log the sighting', d: short(h) },
@@ -95,11 +107,7 @@ export class MockHeistClient implements HeistClient {
     // Stand-in for FHE.randEuint8(8) and 3 × FHE.randEuint8(64) inside startSolo().
     if (this.fixed) { this.#gold = this.fixed.gold; this.#roadblocks = [...this.fixed.roadblocks]; }
     else this.#gold = crypto.getRandomValues(new Uint8Array(1))[0] & 7;
-    const pool = Array.from({ length: 64 }, (_, i) => i).filter(i => VAULTS.every(v => v.r * 8 + v.c !== i));
-    while (this.#roadblocks.length < 3) {
-      const c = pool[crypto.getRandomValues(new Uint8Array(1))[0] % pool.length];
-      if (!this.#roadblocks.includes(c)) this.#roadblocks.push(c);
-    }
+    while (this.#roadblocks.length < MockHeistClient.START_ROADBLOCKS) this.#roadblocks.push(rand64());
     const h = this.#tx('startSolo()', 'randEuint8(8) gold target, 3 × randEuint8(64) roadblocks');
     await run('Sealing the city', [
       { l: 'startSolo() confirmed on Sepolia', d: short(h) },
@@ -111,10 +119,10 @@ export class MockHeistClient implements HeistClient {
   }
 
   async ping(r: number, c: number, run: StepRunner) {
-    const h = this.#tx('ping(encCell)', cname(r, c));
+    const h = this.#tx('scan(encCell)', cname(r, c));
     await run('Scanner ping', [
       { l: `Encrypting your cell (${cname(r, c)}) in the browser`, d: 'externalEuint8 + input proof' },
-      { l: 'ping() sent', d: short(h) },
+      { l: 'scan() sent', d: short(h) },
       { l: 'Distance to the gold, computed on ciphertext', d: '|x − gx| + |y − gy| · select · le' },
       { l: 'Decrypting the answer just for you', d: 'user decryption, the cop sees nothing' },
       ...(this.#reinforce() ? [{ l: 'The police saw the transaction', d: 'randEuint8(64): one more sealed roadblock' }] : []),
@@ -138,13 +146,13 @@ export class MockHeistClient implements HeistClient {
 
   async commitAndResolve(target: number, route: number[], run: StepRunner): Promise<Revealed> {
     const h1 = this.#tx('commitPlan(target, route[8])', `${route.length} real cells + ${8 - route.length} padding`);
-    this.#tx('resolve()', '8 × isIn, eq, select');
+    this.#tx('resolve(player)', 'route × roadblocks eq, eq(target, gold), select');
     const h3 = this.#tx('finalize(cleartexts, proof)', 'FHE.checkSignatures');
     await run('Pulling the heist', [
       { l: 'Encrypting target + route in your browser', d: '9 × externalEuint8, 1 input proof' },
       { l: 'commitPlan() confirmed', d: short(h1) },
-      { l: 'resolve(): computing on ciphertext', d: '8 × isIn(cell, roadblocks) · eq(target, gold) · select' },
-      { l: 'Outcome and all secrets marked publicly decryptable', d: 'makePubliclyDecryptable × 14' },
+      { l: 'resolve(): computing on ciphertext', d: 'eq(route[k], roadblock) · eq(target, gold) · select' },
+      { l: 'Outcome and all secrets marked publicly decryptable', d: `makePubliclyDecryptable × ${15 + this.#roadblocks.length}` },
       { l: 'Zama KMS decrypting', d: 'about 20 s on Sepolia, shortened here', ms: 1700 },
       { l: 'finalize(): KMS signatures verified onchain', d: short(h3) },
     ]);

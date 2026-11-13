@@ -345,10 +345,10 @@ export function ResultPanel() {
               <thead><tr><th>Decrypted value</th><th>Cleartext</th><th>Handle / source</th></tr></thead>
               <tbody>
                 <tr><td>Gold target</td><td className="mono">{gv.short} ({cname(gv.r, gv.c)}) = {rv.gold}</td><td className="mono">{short(rv.handles.gold)}</td></tr>
-                <tr><td>Roadblocks</td><td className="mono">{rv.roadblocks.map(i => `${cname(cellOf(i).r, cellOf(i).c)} = ${i}`).join(', ')}</td><td className="mono">{rv.handles.roadblocks.map(short).join(' ')}</td></tr>
+                <tr><td>Roadblocks</td><td className="mono">{rv.roadblocks.filter(i => i < 64).map(i => `${cname(cellOf(i).r, cellOf(i).c)} = ${i}`).join(', ')}</td><td className="mono">{rv.handles.roadblocks.map(short).join(' ')}</td></tr>
                 <tr><td>Your target</td><td className="mono">{tv.short} = {rv.target}</td><td className="mono">commitPlan</td></tr>
                 <tr><td>Your route</td><td className="mono">{rv.route.map(i => cname(cellOf(i).r, cellOf(i).c)).join(' → ')}</td><td className="mono">8 × euint8, padded</td></tr>
-                <tr><td>caught</td><td className="mono">isIn(route[k], roadblocks) → {String(rv.caughtAt >= 0)}</td><td /></tr>
+                <tr><td>caught</td><td className="mono">eq(route[k], roadblock) for every pair → {String(rv.caughtAt >= 0)}</td><td /></tr>
                 <tr><td>success</td><td className="mono">eq(target, gold) ∧ ¬caught → {String(rv.outcome === 'escape')}</td><td /></tr>
                 <tr><td>Browser recompute</td><td className="ok" colSpan={2}>✓ Matches the finalize() output. KMS signatures were checked onchain by FHE.checkSignatures.</td></tr>
               </tbody>

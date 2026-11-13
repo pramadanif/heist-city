@@ -230,9 +230,9 @@ export const useGame = create<GameState>((set, get) => {
         sfx.siren();
         set(st => ({ lockedOut: [...st.lockedOut, vault] }));
         get().showToast('Alarm! The safe locked for good and the police added roadblocks.', 4200);
-        await s.client.lockAlarm(vault, runSteps);
-        set({ roadblocks: s.client.handles.roadblocks.length });
       } else sfx.lock();
+      // the last try adds alarm slots onchain either way
+      set({ roadblocks: s.client.handles.roadblocks.length });
     },
 
     spotted: async why => {

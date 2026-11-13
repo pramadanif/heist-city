@@ -29,7 +29,7 @@ npm test                                     # 59 tests on the FHEVM mock, print
 SOLIDITY_COVERAGE=true npx hardhat coverage
 
 npx hardhat vars set MNEMONIC                # stored by Hardhat outside the repo
-npx hardhat vars set INFURA_API_KEY
+npx hardhat vars set SEPOLIA_RPC_URL           # optional: defaults to a public Sepolia RPC
 npx hardhat deploy --network sepolia
 npx hardhat --network sepolia heist:state --player 0x...
 ```

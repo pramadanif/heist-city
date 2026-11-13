@@ -59,11 +59,46 @@ export class RealHeistClient implements HeistClient {
   // ------------------------------------------------------------ plumbing
 
   async #send(fn: string, note: string, call: (o: { gasPrice: bigint }) => Promise<{ hash: string; wait(): Promise<TransactionReceipt | null> }>) {
-    const tx = await call({ gasPrice: GAS_PRICE });
+    // ethers simulates the call first; a public RPC node a block behind our last transaction can refuse it with a
+    // phase error. Nothing was sent yet, so ask again: a real revert keeps failing and is thrown after a few tries.
+    let tx: Awaited<ReturnType<typeof call>> | undefined;
+    for (let i = 0; !tx; i++) {
+      try { tx = await call({ gasPrice: GAS_PRICE }); } catch (e) {
+        if (i >= 5 || (e as { code?: string }).code !== 'CALL_EXCEPTION') throw this.#named(e);
+        await sleep(2500);
+      }
+    }
     this.txs.push({ fn, hash: tx.hash, note });
     const receipt = await tx.wait();
     if (!receipt || receipt.status !== 1) throw new Error(`${fn} failed`);
     return receipt;
+  }
+
+  /** Give a contract revert its name (WrongPhase, NoScansLeft…) so the player gets the right message. */
+  #named(e: unknown) {
+    const err = e as { data?: string; info?: { error?: { data?: string } }; message?: string };
+    const data = err.data ?? err.info?.error?.data;
+    try {
+      const parsed = data ? this.game.interface.parseError(data) : null;
+      if (parsed) return Object.assign(new Error(`${parsed.name}(${parsed.args.join(', ')})`), { code: 'CALL_EXCEPTION', reason: parsed.name });
+    } catch { /* not one of ours */ }
+    return e;
+  }
+
+  /** A round left half done (a plan committed, the page closed) blocks a new one: finish it, anyone may. */
+  async #finishOpenRound() {
+    const phase = Number(await retry(() => this.reader.phaseOf(this.player) as Promise<bigint>));
+    if (phase === 2) await this.#send('resolve(player)', 'finishing your last round first', o => this.game.resolve(this.player, o));
+    if (phase === 2 || phase === 3) {
+      const fhe = await loadFhevm();
+      const handles = [...(await retry(async () => {
+        const h = await this.reader.outcomeHandles(this.player) as string[];
+        if (h.some(x => /^0x0+$/.test(x))) throw new Error('not resolved yet on this node');
+        return h;
+      }))];
+      const res = await retry(() => fhe.publicDecrypt(handles));
+      await this.#send('finalize(cleartexts, proof)', 'your last round, checked and closed', o => this.game.finalize(this.player, res.abiEncodedClearValues, res.decryptionProof, o));
+    }
   }
 
   /** The index an event of ours carries (which scan, tip or safe try this was): safe with actions in parallel. */
@@ -127,7 +162,7 @@ export class RealHeistClient implements HeistClient {
     let receipt: TransactionReceipt | null = null;
     await run('Sealing the city', [
       { l: 'Loading the encryption keys', d: 'Zama FHEVM, Sepolia', wait: () => loadFhevm() },
-      { l: 'startSolo() on Sepolia', d: 'randEuint8(8) gold · 3 × randEuint8(64) roadblocks', wait: async () => { receipt = await this.#send('startSolo()', 'randEuint8(8) gold target, 3 × randEuint8(64) roadblocks', o => this.game.startSolo(o)); } },
+      { l: 'startSolo() on Sepolia', d: 'randEuint8(8) gold · 3 × randEuint8(64) roadblocks', wait: async () => { await this.#finishOpenRound(); receipt = await this.#send('startSolo()', 'randEuint8(8) gold target, 3 × randEuint8(64) roadblocks', o => this.game.startSolo(o)); } },
       { l: 'ACL: nobody can decrypt these yet', d: 'not you, not the deployer', wait: async () => {
         const block = receipt!.blockNumber;
         this.handles.gold = await this.#read<string>('goldHandle', [this.player], block);

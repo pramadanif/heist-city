@@ -107,7 +107,9 @@ function chainMessage(e: unknown): string {
   const m = String((e as { shortMessage?: string; message?: string })?.shortMessage ?? (e as Error)?.message ?? e);
   if (/insufficient funds/i.test(m)) return 'Out of test ETH. Top up your wallet and try again.';
   if (/user rejected|denied/i.test(m)) return 'You cancelled in your wallet. Nothing was sent.';
-  if (/WrongPhase|RoundExpired/i.test(m)) return 'This round ended onchain. Start a new one.';
+  if (/RoundExpired/i.test(m)) return 'This round ran out of time onchain. Start a new one.';
+  if (/WrongPhase/i.test(m)) return 'The chain is a step behind this round. Try again in a moment.';
+  if (/NoScansLeft|NoTipsLeft|AlreadyAsked|SafeLocked/i.test(m)) return 'The contract says that move is used up.';
   if (/network|fetch|timeout|ECONN/i.test(m)) return 'Sepolia is not answering. Check your connection and try again.';
   return 'The transaction did not go through. Try again.';
 }
@@ -177,7 +179,8 @@ export const useGame = create<GameState>((set, get) => {
   /** Run a chain action; on failure undo the busy flag, tell the player in plain words and return null. */
   const guard = async <T,>(fn: () => Promise<T>, undo?: Partial<GameState>): Promise<T | null> => {
     try { return await fn(); } catch (e) {
-      console.error(e);
+      const err = e as { shortMessage?: string; message?: string; code?: string };
+      console.error(`chain action failed: ${err.code ?? ''} ${err.shortMessage ?? err.message ?? e}`);
       const msg = chainMessage(e);
       set({ busy: false, chainError: msg, ...undo });
       get().showToast(msg, 5200);
@@ -274,7 +277,7 @@ export const useGame = create<GameState>((set, get) => {
 
     ask: async (kind, exit) => {
       const s = get();
-      if (s.askedInformants.includes(kind) || s.askedInformants.length >= 2 || s.cash < 500) return null;
+      if (!s.sealed || s.askedInformants.includes(kind) || s.askedInformants.length >= 2 || s.cash < 500) return null;
       set({ cash: s.cash - 500, heat: s.heat + 1, askedInformants: [...s.askedInformants, kind] });
       const answer = await guard(() => s.client.askInformant(kind, exit, runSteps), { cash: s.cash, heat: s.heat, askedInformants: s.askedInformants });
       if (answer === null) return null;
@@ -295,7 +298,7 @@ export const useGame = create<GameState>((set, get) => {
 
     tryLock: async guess => {
       const s = get(), vault = s.lockOpen;
-      if (vault === null || s.busy || s.cracked.includes(vault) || s.lockedOut.includes(vault)) return;
+      if (vault === null || !s.sealed || s.busy || s.cracked.includes(vault) || s.lockedOut.includes(vault)) return;
       set({ busy: true });
       const f = await guard(() => s.client.tryLock(vault, guess, runSteps));
       if (!f) return;

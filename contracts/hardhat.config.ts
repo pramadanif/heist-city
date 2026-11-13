@@ -16,6 +16,8 @@ import "./tasks/HeistCity";
 
 const MNEMONIC: string = vars.get("MNEMONIC", "test test test test test test test test test test test junk");
 // Any Sepolia RPC works; set SEPOLIA_RPC_URL to use your own (Infura, Alchemy...), otherwise a public endpoint is used.
+// A single test-wallet key works too (npx hardhat vars set PRIVATE_KEY); it wins over MNEMONIC on Sepolia.
+const PRIVATE_KEY: string = vars.get("PRIVATE_KEY", "");
 const SEPOLIA_RPC_URL: string = vars.get("SEPOLIA_RPC_URL", "https://ethereum-sepolia-rpc.publicnode.com");
 
 const config: HardhatUserConfig = {
@@ -27,6 +29,10 @@ const config: HardhatUserConfig = {
     apiKey: {
       sepolia: vars.get("ETHERSCAN_API_KEY", ""),
     },
+  },
+  // Sourcify needs no API key; Etherscan verification also runs when ETHERSCAN_API_KEY is set
+  sourcify: {
+    enabled: true,
   },
   gasReporter: {
     currency: "USD",
@@ -50,12 +56,16 @@ const config: HardhatUserConfig = {
       url: "http://localhost:8545",
     },
     sepolia: {
-      accounts: {
-        mnemonic: MNEMONIC,
-        path: "m/44'/60'/0'/0/",
-        count: 10,
-      },
+      accounts: PRIVATE_KEY
+        ? [PRIVATE_KEY]
+        : {
+            mnemonic: MNEMONIC,
+            path: "m/44'/60'/0'/0/",
+            count: 10,
+          },
       chainId: 11155111,
+      // Sepolia's base fee sits near zero; without this Hardhat tips 1 gwei and a deploy costs ~0.02 ETH
+      gasPrice: 50_000_000,
       url: SEPOLIA_RPC_URL,
     },
   },

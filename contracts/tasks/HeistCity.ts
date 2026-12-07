@@ -99,20 +99,21 @@ task("heist:verify", "Recompute a finished round from its revealed secrets")
  *
  *   npx hardhat --network sepolia heist:export
  */
-task("heist:export", "Write the HeistCity deployment into frontend/src/web3/deployment.json").setAction(async function (
-  _args: TaskArguments,
-  hre,
-) {
-  const fs = await import("fs");
-  const path = await import("path");
-  const d = await hre.deployments.get("HeistCity");
-  const out = {
-    chainId: Number(hre.network.config.chainId),
-    address: d.address,
-    deployBlock: d.receipt?.blockNumber,
-    abi: d.abi,
-  };
-  const file = path.join(hre.config.paths.root, "../frontend/src/web3/deployment.json");
-  fs.writeFileSync(file, JSON.stringify(out, null, 1) + "\n");
-  console.log(`wrote ${path.relative(process.cwd(), file)}: HeistCity ${d.address}`);
-});
+task("heist:export", "Write the HeistCity and HeistGold deployment into frontend/src/web3/deployment.json").setAction(
+  async function (_args: TaskArguments, hre) {
+    const fs = await import("fs");
+    const path = await import("path");
+    const d = await hre.deployments.get("HeistCity");
+    const g = await hre.deployments.get("HeistGold");
+    const out = {
+      chainId: Number(hre.network.config.chainId),
+      address: d.address,
+      deployBlock: d.receipt?.blockNumber,
+      abi: d.abi,
+      loot: { address: g.address, abi: g.abi },
+    };
+    const file = path.join(hre.config.paths.root, "../frontend/src/web3/deployment.json");
+    fs.writeFileSync(file, JSON.stringify(out, null, 1) + "\n");
+    console.log(`wrote ${path.relative(process.cwd(), file)}: HeistCity ${d.address}, HeistGold ${g.address}`);
+  },
+);

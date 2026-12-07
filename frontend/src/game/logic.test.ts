@@ -46,6 +46,8 @@ describe('resolve', () => {
   });
   it('returns an empty safe for the wrong vault', () => {
     expect(resolveOutcome(BANK, bankRoute, 1, [idx(0, 0), idx(1, 2), idx(7, 7)]).outcome).toBe('empty');
+    // the right target with its safe still shut pays nothing, as onchain
+    expect(resolveOutcome(BANK, bankRoute, BANK, [idx(0, 0), idx(1, 2), idx(7, 7)], false).outcome).toBe('empty');
   });
   it('treats an invalid route as caught', () => {
     expect(resolveOutcome(BANK, [idx(0, 0)], BANK, [idx(7, 7), idx(7, 6), idx(7, 5)]).outcome).toBe('busted');

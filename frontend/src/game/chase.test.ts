@@ -7,7 +7,7 @@ import type { Revealed } from '../web3/heistClient';
 
 const rev = (target: number, caught: boolean): Revealed => {
   const route = suggestRoute(target, [])!;
-  return { gold: 0, roadblocks: [], target, route, caughtAt: caught ? Math.min(1, route.length - 1) : -1, outcome: caught ? 'busted' : 'escaped', handles: { gold: '', roadblocks: [] } } as Revealed;
+  return { gold: 0, roadblocks: [], target, route, caughtAt: caught ? Math.min(1, route.length - 1) : -1, outcome: caught ? 'busted' : 'escape', handles: { gold: '', roadblocks: [] }, haul: 0, bars: null, opened: true };
 };
 
 describe('chase plan', () => {

@@ -1,7 +1,7 @@
 # Heist City
 
 [![CI](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml/badge.svg)](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml)
-![contract tests](https://img.shields.io/badge/contract%20tests-59%20passing-informational)
+![contract tests](https://img.shields.io/badge/contract%20tests-66%20passing-informational)
 ![coverage](https://img.shields.io/badge/line%20coverage-100%25-informational)
 ![network](https://img.shields.io/badge/network-Sepolia-informational)
 
@@ -15,8 +15,8 @@ On a normal blockchain all four would be public and the game would be over befor
 encrypted onchain the whole round, the outcome is computed on ciphertext, and only then is everything revealed so
 anyone can check it.
 
-- **Contract:** `HeistCity` on Sepolia,
-  [`0x68a986fdA114dFF9cA92368FcD7EA1c53e9ac2F3`](https://sepolia.etherscan.io/address/0x68a986fdA114dFF9cA92368FcD7EA1c53e9ac2F3)
+- **Contracts on Sepolia:** `HeistCity` [`0xad08386aD3518472Effeb8757805CF43c384F1dB`](https://sepolia.etherscan.io/address/0xad08386aD3518472Effeb8757805CF43c384F1dB),
+  `HeistGold` (ERC-7984) [`0x4a2711e0aAa080BE14909Ee632B1f13f351f542A`](https://sepolia.etherscan.io/address/0x4a2711e0aAa080BE14909Ee632B1f13f351f542A)
 - **Play:** open the game, choose **Play → Play onchain**. A wallet is made in your browser and topped up with test
   ETH, so you need no extension and no faucet. **Practice** plays the same rules offline.
 
@@ -29,6 +29,7 @@ anyone can check it.
 | Each target's 3-digit safe code | `FHE.randEuint8(8) + 1`, per digit | nobody |
 | Your plan: target and route, padded to 8 cells | encrypted in your browser | nobody |
 | The answers to your scans, tips and safe guesses | computed on ciphertext | you alone (`FHE.allow`) |
+| Your haul and your gold balance | `FHE.randEuint64(64) + 16` bars, minted in HeistGold (ERC-7984) | you alone, even after the reveal |
 
 ## A round
 
@@ -49,6 +50,10 @@ anyone can check it.
 5. **The reveal.** Every secret of the round becomes publicly decryptable. `finalize()` checks the Zama KMS
    signatures with `FHE.checkSignatures` and records the result. The browser recomputes the outcome from the revealed
    values and shows whether it matches.
+6. **The loot.** A getaway pays a secret haul of 16 to 79 gold bars in **HeistGold**, an ERC-7984 confidential token.
+   `resolve()` always mints, `FHE.select(success, haul, 0)`, so the token shows no difference between a win and a
+   loss, and the haul is the one secret the reveal keeps: everyone learns *that* you got away, only you learn *how
+   much*, and only you can read your balance or send bars on.
 
 ## Why the result can be trusted
 
@@ -84,7 +89,7 @@ and safe guesses can be in flight at the same time while you keep moving.
 
 | Path | What |
 | --- | --- |
-| [contracts/](contracts) | `HeistCity.sol`, 59 Hardhat tests on the FHEVM mock (99% statement coverage), a Sepolia end-to-end test |
+| [contracts/](contracts) | `HeistCity.sol`, `HeistGold.sol` (ERC-7984), 66 Hardhat tests on the FHEVM mock (100% line coverage), a Sepolia end-to-end test |
 | [frontend/](frontend) | the game: React, three.js through React Three Fiber, zustand |
 | [frontend/src/game/](frontend/src/game) | the rules, mirrored by the contract and used to re-check a finished round |
 | [frontend/src/web3/](frontend/src/web3) | `RealHeistClient` (Sepolia + Zama relayer), `MockHeistClient` (practice), the burner wallet |

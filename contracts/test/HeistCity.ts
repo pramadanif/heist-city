@@ -2,7 +2,7 @@ import { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/signers";
 import { ethers, fhevm } from "hardhat";
 import { expect } from "chai";
 import { FhevmType } from "@fhevm/hardhat-plugin";
-import { HeistCity, HeistCity__factory } from "../types";
+import { HeistCity, HeistCity__factory, HeistGold, HeistGold__factory } from "../types";
 
 // The board, as in frontend/src/game/world.ts. Cells are row * 8 + column.
 const TARGET_CELLS = [40, 13, 19, 9, 38, 16, 51, 62];
@@ -74,6 +74,8 @@ const pad = (route: number[]) => [...route, ...Array(MAX_ROUTE - route.length).f
 describe("HeistCity", function () {
   let deployer: HardhatEthersSigner, alice: HardhatEthersSigner, bob: HardhatEthersSigner;
   let game: HeistCity;
+  let token: HeistGold;
+  let goldAddr: string;
   let addr: string;
   const hcu: Record<string, { global: number; depth: number }> = {};
 
@@ -83,8 +85,11 @@ describe("HeistCity", function () {
 
   beforeEach(async function () {
     if (!fhevm.isMock) this.skip();
-    game = await ((await ethers.getContractFactory("HeistCity")) as HeistCity__factory).deploy();
+    token = await ((await ethers.getContractFactory("HeistGold")) as HeistGold__factory).connect(deployer).deploy();
+    goldAddr = await token.getAddress();
+    game = await ((await ethers.getContractFactory("HeistCity")) as HeistCity__factory).deploy(goldAddr);
     addr = await game.getAddress();
+    await token.connect(deployer).bind(addr);
   });
 
   after(function () {
@@ -689,6 +694,87 @@ describe("HeistCity", function () {
   });
 
   // ------------------------------------------------------------ budget
+
+  describe("HeistGold loot (ERC-7984)", function () {
+    const bars = async (who: HardhatEthersSigner) => {
+      const h = await token.confidentialBalanceOf(who.address);
+      return h === ethers.ZeroHash ? 0 : Number(await fhevm.userDecryptEuint(FhevmType.euint64, h, goldAddr, who));
+    };
+
+    it("is a whole-number confidential token bound to the game", async function () {
+      expect(await token.name()).to.eq("Heist City Gold");
+      expect(await token.symbol()).to.eq("HGOLD");
+      expect(await token.decimals()).to.eq(0n);
+      expect(await token.game()).to.eq(addr);
+      expect(await game.loot()).to.eq(goldAddr);
+    });
+
+    it("can be bound once, by its deployer only", async function () {
+      await expect(token.connect(deployer).bind(bob.address)).to.be.revertedWithCustomError(token, "AlreadyBound");
+      const fresh = await ((await ethers.getContractFactory("HeistGold")) as HeistGold__factory)
+        .connect(deployer)
+        .deploy();
+      await expect(fresh.connect(bob).bind(bob.address)).to.be.revertedWithCustomError(fresh, "NotDeployer");
+    });
+
+    it("only the game can mint", async function () {
+      await expect(token.connect(alice).mint(alice.address, ethers.ZeroHash)).to.be.revertedWithCustomError(
+        token,
+        "NotGame",
+      );
+    });
+
+    it("a getaway pays a secret haul of 16 to 79 bars, for the player's eyes only", async function () {
+      const { g, route } = await startWinnable();
+      await openSafe(g);
+      await commit(g, pad(route));
+      expect((await resolveAndFinalize()).success).to.eq(true);
+      const got = await bars(alice);
+      expect(got).to.be.within(16, 79);
+      const payout = await game.payoutHandle(alice.address);
+      expect(Number(await fhevm.userDecryptEuint(FhevmType.euint64, payout, addr, alice))).to.eq(got);
+      const balance = await token.confidentialBalanceOf(alice.address);
+      await expect(fhevm.userDecryptEuint(FhevmType.euint64, balance, goldAddr, bob)).to.be.rejected;
+      await expect(fhevm.userDecryptEuint(FhevmType.euint64, payout, addr, bob)).to.be.rejected;
+    });
+
+    it("keeps the haul out of the public replay", async function () {
+      const { g, route } = await startWinnable();
+      await openSafe(g);
+      await commit(g, pad(route));
+      await resolveAndFinalize();
+      await expect(fhevm.publicDecryptEuint(FhevmType.euint64, await game.payoutHandle(alice.address))).to.be.rejected;
+    });
+
+    it("a lost heist mints nothing, through the same transaction", async function () {
+      await start();
+      await commit(0, pad([42]));
+      const out = await resolveAndFinalize();
+      expect(out.success).to.eq(false);
+      expect(await bars(alice)).to.eq(0);
+      expect(
+        Number(await fhevm.userDecryptEuint(FhevmType.euint64, await game.payoutHandle(alice.address), addr, alice)),
+      ).to.eq(0);
+    });
+
+    it("bars add up over rounds and can be sent confidentially", async function () {
+      let total = 0;
+      for (let k = 0; k < 2; k++) {
+        const { g, route } = await startWinnable();
+        await openSafe(g);
+        await commit(g, pad(route));
+        await resolveAndFinalize();
+        total = await bars(alice);
+      }
+      expect(total).to.be.within(32, 158);
+      const e = await fhevm.createEncryptedInput(goldAddr, alice.address).add64(5).encrypt();
+      await token
+        .connect(alice)
+        ["confidentialTransfer(address,bytes32,bytes)"](bob.address, e.handles[0], e.inputProof);
+      expect(await bars(bob)).to.eq(5);
+      expect(await bars(alice)).to.eq(total - 5);
+    });
+  });
 
   describe("HCU budget", function () {
     it("the heaviest round still fits each transaction (16 roadblocks, all safes tried)", async function () {

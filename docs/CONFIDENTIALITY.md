@@ -14,8 +14,10 @@ otherwise.
 | Scan answers (near or far) | `ebool` | the contract and the player |
 | Informant answers | `ebool` | the contract and the player |
 | Safe feedback (right place, wrong place) and whether a safe is open | `euint8`, `ebool` | the contract and the player |
+| The haul a round paid, and the player's HeistGold balance (ERC-7984) | `euint64` | the player, and the contracts that hold it |
 
-The deployer has no special access: there is no admin function, no owner and no decryption right.
+The deployer has no decryption right and no admin function in the game. Its one power is `HeistGold.bind`, used once
+at deployment to make HeistCity the only minter; a second call reverts (`AlreadyBound`).
 
 ## Public on purpose
 
@@ -36,7 +38,9 @@ The police in the game are everyone watching the chain. They can see:
 
 `resolve()` makes every secret of the round publicly decryptable: gold, roadblocks, target, route, whether the route
 was legal and whether the target's safe was open. That is what lets anyone check the result. Safe codes are not
-revealed; they are not needed to check the outcome.
+revealed; they are not needed to check the outcome. The haul is not revealed either: it does not decide the outcome,
+and it is what makes a balance private. Everyone can see that a round paid out (it was a getaway), nobody but the
+player can see how many bars, so nobody can total up another player's gold.
 
 ## Limits
 

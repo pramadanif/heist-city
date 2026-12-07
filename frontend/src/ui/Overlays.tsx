@@ -349,7 +349,7 @@ export function ResultPanel() {
   }, [g.resultOpen, rv]);
   if (!g.resultOpen || !rv || !score) return null;
   // recompute the outcome here from the revealed secrets, so the player does not have to trust finalize()
-  const local = resolveOutcome(rv.target, rv.route, rv.gold, rv.roadblocks);
+  const local = resolveOutcome(rv.target, rv.route, rv.gold, rv.roadblocks, rv.opened);
   const agrees = local.outcome === rv.outcome && local.caughtAt === rv.caughtAt;
   const gv = VAULTS[rv.gold], tv = VAULTS[rv.target];
   const caughtCell = rv.caughtAt >= 0 ? rv.route[rv.caughtAt] : null;
@@ -360,7 +360,9 @@ export function ResultPanel() {
   const T = {
     escape: ['Clean getaway', `You cracked ${tv.name} and slipped out by the ${ex?.name}. The cop never saw your route, and you never saw their roadblocks.`],
     busted: [`Busted at ${caughtCell !== null ? cname(cellOf(caughtCell).r, cellOf(caughtCell).c) : ''}`, `Your route ran into a roadblock that was sealed before you started. ${rv.target === rv.gold ? 'You had the right target, too.' : `The gold was in ${gv.name} anyway.`}`],
-    empty: ['Empty safe', `You got out clean by the ${ex?.name}, but the gold was in ${gv.name}.`],
+    empty: rv.target === rv.gold
+      ? ['Safe still shut', `The gold was right there in ${gv.name}, but its safe was never opened. You got out clean by the ${ex?.name} with nothing.`]
+      : ['Empty safe', `You got out clean by the ${ex?.name}, but the gold was in ${gv.name}.`],
   }[rv.outcome];
   return (
     <div className="overlay">
@@ -389,6 +391,16 @@ export function ResultPanel() {
           {[[`${g.pings.length}/3`, 'Scans used'], [`${g.askedInformants.length}/2`, 'Informants'], [`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`, 'Round time'], [`€${g.cash.toLocaleString('en-US')}`, 'Cash kept']]
             .map(([b, s]) => <div key={s}><b>{b}</b><small>{s}</small></div>)}
         </div>
+        {/* the haul is the one secret the reveal keeps: an ERC-7984 amount only this player can decrypt */}
+        <div className={`res-loot ${rv.haul ? 'won' : ''}`}>
+          <LockIcon open={!!rv.haul} />
+          <div>
+            <b>{rv.haul ? `${rv.haul} gold bars carried off` : 'No gold bars this time'}</b>
+            <small>{g.mode === 'onchain' && rv.bars !== null
+              ? `Paid in HeistGold, a confidential token (ERC-7984). Your balance: ${rv.bars} bars. Everyone can see you got away; only you can see how much.`
+              : 'Onchain, a getaway pays this haul in HeistGold, a confidential token: everyone sees that you got away, only you see how much.'}</small>
+          </div>
+        </div>
         {verify && (
           <div className="verify">
             <div className="vwrap"><table>
@@ -397,9 +409,10 @@ export function ResultPanel() {
                 <tr><td>Gold target</td><td className="mono">{gv.short} ({cname(gv.r, gv.c)}) = {rv.gold}</td><td className="mono">{short(rv.handles.gold)}</td></tr>
                 <tr><td>Roadblocks</td><td className="mono">{rv.roadblocks.filter(i => i < 64).map(i => `${cname(cellOf(i).r, cellOf(i).c)} = ${i}`).join(', ')}</td><td className="mono">{rv.handles.roadblocks.map(short).join(' ')}</td></tr>
                 <tr><td>Your target</td><td className="mono">{tv.short} = {rv.target}</td><td className="mono">commitPlan</td></tr>
+                <tr><td>Its safe</td><td className="mono">{rv.opened ? 'open' : 'shut'}</td><td className="mono">trySafe, revealed at resolve</td></tr>
                 <tr><td>Your route</td><td className="mono">{rv.route.map(i => cname(cellOf(i).r, cellOf(i).c)).join(' → ')}</td><td className="mono">8 × euint8, padded</td></tr>
                 <tr><td>caught</td><td className="mono">eq(route[k], roadblock) for every pair → {String(rv.caughtAt >= 0)}</td><td /></tr>
-                <tr><td>success</td><td className="mono">eq(target, gold) ∧ ¬caught → {String(rv.outcome === 'escape')}</td><td /></tr>
+                <tr><td>success</td><td className="mono">eq(target, gold) ∧ safe open ∧ ¬caught → {String(rv.outcome === 'escape')}</td><td /></tr>
                 <tr><td>Browser recompute</td>{agrees
                   ? <td className="ok" colSpan={2}>✓ Your browser got the same result from the revealed secrets. {g.mode === 'onchain' ? 'KMS signatures were checked onchain by FHE.checkSignatures.' : 'Practice round: nothing was sent onchain.'}</td>
                   : <td className="bad" colSpan={2}>✕ Your browser got {local.outcome}, finalize() said {rv.outcome}.</td>}</tr>

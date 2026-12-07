@@ -18,6 +18,11 @@ When the plan is in, `resolve` computes the outcome on ciphertext (an invalid ro
 secret of the round publicly decryptable. `finalize` checks the KMS signatures with `FHE.checkSignatures` and records
 the result; both are permissionless and phase-guarded so a result cannot be replayed.
 
+A getaway pays a secret haul of 16 to 79 gold bars in `HeistGold.sol`, an ERC-7984 confidential token (OpenZeppelin
+Confidential Contracts 0.5.3). `resolve` always mints `FHE.select(success, haul, 0)`, so a win and a loss look the same
+in the token, and the haul is never revealed: only the player can read their balance. HeistCity is the only minter
+(`HeistGold.bind`, once, at deployment).
+
 The rules mirror `frontend/src/game/` so the browser can check a finished round on its own.
 
 ## Commands
@@ -25,27 +30,29 @@ The rules mirror `frontend/src/game/` so the browser can check a finished round 
 ```bash
 npm install
 npm run compile
-npm test                                     # 59 tests on the FHEVM mock, prints HCU per transaction
+npm test                                     # 66 tests on the FHEVM mock, prints HCU per transaction
 SOLIDITY_COVERAGE=true npx hardhat coverage
 
-npx hardhat vars set MNEMONIC                # stored by Hardhat outside the repo
+npx hardhat vars set PRIVATE_KEY             # or MNEMONIC; stored by Hardhat outside the repo
 npx hardhat vars set SEPOLIA_RPC_URL           # optional: defaults to a public Sepolia RPC
 npx hardhat deploy --network sepolia
 npx hardhat --network sepolia heist:state --player 0x...
+npx hardhat --network sepolia heist:verify --player 0x...   # recompute a finished round from its revealed secrets
+npx hardhat --network sepolia heist:export                  # copy addresses and ABIs into the frontend
 ```
 
 ## Budget
 
 Worst case seen in tests (16 roadblocks, every safe tried), against the limits of 20M HCU per transaction and 5M depth:
 
-| Transaction  |         HCU | Depth |
-| ------------ | ----------: | ----: |
-| startSolo    |       0.93M | 0.50M |
-| scan         |       0.83M | 0.32M |
-| askInformant | up to 2.24M | 0.30M |
-| trySafe      |      12.25M | 1.40M |
-| commitPlan   |      10.62M | 0.99M |
-| resolve      |      10.79M | 0.98M |
+| Transaction                       |         HCU | Depth |
+| --------------------------------- | ----------: | ----: |
+| startSolo                         |       0.93M | 0.50M |
+| scan                              |       0.83M | 0.32M |
+| askInformant                      | up to 2.24M | 0.30M |
+| trySafe                           |      12.25M | 1.40M |
+| commitPlan                        |      10.62M | 0.99M |
+| resolve (with the HeistGold mint) |      11.22M | 1.26M |
 
 ## Known leaks, on purpose
 

@@ -72,12 +72,13 @@ export function routeValid(target: number | null, route: number[]): boolean {
   return isExitCell(route[route.length - 1]);
 }
 
-export function resolveOutcome(target: number, route: number[], gold: number, roadblocks: number[]) {
+/** The outcome by HeistCity.sol's rules: `opened` is whether the target's safe was open (only an open safe pays). */
+export function resolveOutcome(target: number, route: number[], gold: number, roadblocks: number[], opened = true) {
   // The contract treats an invalid route as caught, so a malformed plan can never win.
   const valid = routeValid(target, route);
   const caughtAt = valid ? route.findIndex(c => roadblocks.includes(c)) : 0;
   const caught = caughtAt >= 0;
-  const success = target === gold && !caught;
+  const success = target === gold && opened && !caught;
   const outcome: Outcome = caught ? 'busted' : success ? 'escape' : 'empty';
   return { caught, caughtAt, success, outcome };
 }

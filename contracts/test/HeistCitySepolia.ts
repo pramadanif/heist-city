@@ -23,10 +23,14 @@ describe("HeistCity on Sepolia", function () {
   });
 
   const log = (msg: string) => console.log(`      ${new Date().toISOString().slice(11, 19)} ${msg}`);
-  const send = async (label: string, tx: Promise<{ hash: string; wait(): Promise<unknown> }>) => {
+  const send = async (
+    label: string,
+    tx: Promise<{ hash: string; wait(): Promise<{ blockNumber: number } | null> }>,
+  ) => {
     const t = await tx;
-    await t.wait();
+    const receipt = await t.wait();
     log(`${label} ${t.hash}`);
+    return receipt!.blockNumber;
   };
   // the ACL grant and the ciphertext reach the relayer a few blocks after the transaction; retry until they do
   async function retry<T>(label: string, fn: () => Promise<T>): Promise<T> {
@@ -88,17 +92,23 @@ describe("HeistCity on Sepolia", function () {
     });
     const res = await retry("public decrypt", () => fhevm.publicDecrypt(outH));
     log("KMS public decryption done");
-    await send(
+    const finalBlock = await send(
       "finalize",
       game.connect(player).finalize(player.address, res.abiEncodedClearValues, res.decryptionProof),
     );
 
-    await retry("read", async () => {
-      if ((await game.phaseOf(player.address)) !== 4n) throw new Error("not finalized yet on this node");
-    });
-    const [success, caught, caughtAt, gold] = await game.finalOutcome(player.address);
+    // read at the finalize block: a load-balanced RPC node a block behind would answer with an empty result
+    const [success, caught, caughtAt, gold] = await retry("read", () =>
+      game.finalOutcome(player.address, { blockTag: finalBlock }),
+    );
     log(`outcome: success=${success} caught=${caught} caughtAt=${caughtAt} gold=${gold}`);
     // the safe was never opened, so this plan can never win
     expect(success).to.eq(false);
+
+    // the payout is an ERC-7984 amount only the player can decrypt: 0 bars for this round
+    const payoutH = await retry("read", () => game.payoutHandle(player.address, { blockTag: finalBlock }));
+    const payout = await retry("payout", () => fhevm.userDecryptEuint(FhevmType.euint64, payoutH, addr, player));
+    log(`HeistGold paid for this round: ${payout} bars (decrypted for the player)`);
+    expect(payout).to.eq(0n);
   });
 });

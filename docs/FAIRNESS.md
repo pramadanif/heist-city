@@ -10,9 +10,10 @@ exists:
 | The gold | `FHE.randEuint8(TARGETS)` in `startSolo` | 0..7, one of 8 targets |
 | Each roadblock | `FHE.randEuint8(64)` in `startSolo`, `_reinforce` and the safe alarm | any of the 64 cells |
 | Each safe digit | `FHE.add(FHE.randEuint8(8), 1)` in `trySafe`, on the first try | 1..8 |
+| The haul of a round | `FHE.add(FHE.randEuint64(64), 16)` in `_pay`, at `resolve` | 16..79 gold bars |
 
 Every upper bound is a power of two, so the draw has no modulo bias. Nobody chooses these values and nobody can read
-them: there is no owner, no admin function, and the ACL gives the deployer no decryption right
+them: there is no owner, no admin function in the game, and the ACL gives the deployer no decryption right
 (`contracts/test/HeistCity.ts`, "keeps the gold secret from the player, other players and the deployer").
 
 Roadblocks may land on any cell, including a target's cell or a cell that already has one. The game does not
@@ -41,11 +42,11 @@ npx hardhat --network sepolia heist:verify --player 0xB4d186af4d691DE665a36BDA11
 ```
 
 ```
-HeistCity 0x68a986fdA114dFF9cA92368FcD7EA1c53e9ac2F3, round 8 of 0xB4d186af4d691DE665a36BDA1104067e069a15F8
-  gold at target 2; plan: target 0 (safe shut), route 32
-  roadblocks 47, 20, 6, 51, 39
+HeistCity 0xad08386aD3518472Effeb8757805CF43c384F1dB, round 2 of 0xB4d186af4d691DE665a36BDA1104067e069a15F8
+  gold at target 5; plan: target 0 (safe shut), route 32
+  roadblocks 34, 26, 55, 28, 52
   recomputed: valid=true caught=false caughtAt=255 success=false
-  finalize() recorded: success=false caught=false caughtAt=255 gold=2
+  finalize() recorded: success=false caught=false caughtAt=255 gold=5
   ✓ the recorded result matches the rules
 ```
 

@@ -1,7 +1,7 @@
 // The real client: every move is a transaction to HeistCity.sol on Sepolia, every answer is decrypted for this
 // player through the Zama relayer. Same HeistClient interface as the mock, so the game itself does not change.
 // Waiting steps carry a `wait` promise; the stepper shows them live and the game clock stops while they run.
-import { Contract, JsonRpcProvider, NonceManager, Wallet, type Signer, type TransactionReceipt } from 'ethers';
+import { Contract, JsonRpcProvider, Wallet, type Signer, type TransactionReceipt } from 'ethers';
 import type { FhevmInstance } from '@zama-fhe/relayer-sdk/web';
 import deployment from './deployment.json';
 import { short, type HeistClient, type Revealed, type Step, type StepRunner, type Tx } from './heistClient';
@@ -11,6 +11,8 @@ import { LOCK, type Code, type Feedback } from '../game/lock';
 
 export const RPC_URL = import.meta.env.VITE_SEPOLIA_RPC ?? 'https://ethereum-sepolia-rpc.publicnode.com';
 export const GAME_ADDRESS = deployment.address;
+/** HeistGold, the ERC-7984 loot token the game mints on a getaway. */
+export const LOOT_ADDRESS = deployment.loot.address;
 export const EXPLORER = 'https://sepolia.etherscan.io';
 /** Sepolia's base fee sits near zero; a small fixed price keeps a whole round under 0.002 ETH. */
 const GAS_PRICE = 50_000_000n;
@@ -45,30 +47,60 @@ export class RealHeistClient implements HeistClient {
   readonly handles = { gold: '', roadblocks: [] as string[] };
   readonly game: Contract;
   readonly reader: Contract;
+  readonly lootReader: Contract;
   #auth: Promise<{ publicKey: string; privateKey: string; signature: string; start: number; days: number }> | null = null;
   #sightings = 0;
 
   private readonly signer: Signer;
 
   constructor(signer: Signer, private readonly player: string) {
-    // a burner sends scans, tips and guesses at the same time: hand out nonces locally so they never collide
-    this.signer = signer instanceof Wallet ? new NonceManager(signer) : signer;
+    this.signer = signer;
+    // a burner's nonces are ours to count; a browser wallet counts its own
+    this.#ownNonce = signer instanceof Wallet;
     this.game = new Contract(GAME_ADDRESS, deployment.abi, this.signer);
     this.reader = new Contract(GAME_ADDRESS, deployment.abi, new JsonRpcProvider(RPC_URL));
+    this.lootReader = new Contract(LOOT_ADDRESS, deployment.loot.abi, new JsonRpcProvider(RPC_URL));
   }
 
   // ------------------------------------------------------------ plumbing
 
-  async #send(fn: string, note: string, call: (o: { gasPrice: bigint }) => Promise<{ hash: string; wait(): Promise<TransactionReceipt | null> }>) {
-    // ethers simulates the call first; a public RPC node a block behind our last transaction can refuse it with a
-    // phase error. Nothing was sent yet, so ask again: a real revert keeps failing and is thrown after a few tries.
-    let tx: Awaited<ReturnType<typeof call>> | undefined;
-    for (let i = 0; !tx; i++) {
-      try { tx = await call({ gasPrice: GAS_PRICE }); } catch (e) {
-        if (i >= 5 || (e as { code?: string }).code !== 'CALL_EXCEPTION') throw this.#named(e);
-        await sleep(2500);
+  #ownNonce: boolean;
+  #nonce: number | null = null;
+  #sending: Promise<unknown> = Promise.resolve();
+
+  /** Our next nonce: never below what the chain has seen pending, never reused once a transaction went out. */
+  async #nextNonce(after?: number) {
+    const pending = await retry(() => this.reader.runner!.provider!.getTransactionCount(this.player, 'pending'));
+    return Math.max(pending, after ?? 0);
+  }
+
+  async #send(fn: string, note: string, call: (o: { gasPrice: bigint; nonce?: number }) => Promise<{ hash: string; wait(): Promise<TransactionReceipt | null> }>) {
+    // Scans, tips and guesses run side by side, but they go out one at a time: each takes the next nonce only once
+    // the one before it was accepted, so a failed simulation never burns a nonce and two never share one.
+    const broadcast = this.#sending.then(async () => {
+      for (let i = 0; ; i++) {
+        const o: { gasPrice: bigint; nonce?: number } = { gasPrice: GAS_PRICE };
+        if (this.#ownNonce) o.nonce = this.#nonce ??= await this.#nextNonce();
+        try {
+          const tx = await call(o);
+          if (this.#ownNonce) this.#nonce = o.nonce! + 1;
+          return tx;
+        } catch (e) {
+          const err = e as { code?: string; message?: string };
+          if (i >= 5) throw this.#named(e);
+          // a public RPC node a block behind can refuse the simulation with a phase error: nothing was sent, ask again
+          if (err.code === 'CALL_EXCEPTION') { await sleep(2500); continue; }
+          // that nonce is taken (a transaction from an earlier visit, or a node that lagged): move past it
+          if (this.#ownNonce && (err.code === 'NONCE_EXPIRED' || err.code === 'REPLACEMENT_UNDERPRICED' || /nonce too low/i.test(err.message ?? ''))) {
+            this.#nonce = await this.#nextNonce(o.nonce! + 1);
+            continue;
+          }
+          throw this.#named(e);
+        }
       }
-    }
+    });
+    this.#sending = broadcast.catch(() => {});
+    const tx = await broadcast;
     this.txs.push({ fn, hash: tx.hash, note });
     const receipt = await tx.wait();
     if (!receipt || receipt.status !== 1) throw new Error(`${fn} failed`);
@@ -128,13 +160,13 @@ export class RealHeistClient implements HeistClient {
     }, 5, 3000);
   }
 
-  /** One EIP-712 signature per session lets the relayer decrypt this player's answers, for this contract only. */
+  /** One EIP-712 signature per session lets the relayer decrypt this player's answers and gold, for these contracts only. */
   #permit() {
     this.#auth ??= (async () => {
       const fhe = await loadFhevm();
       const { publicKey, privateKey } = fhe.generateKeypair();
       const start = Math.floor(Date.now() / 1000), days = 1;
-      const eip = fhe.createEIP712(publicKey, [GAME_ADDRESS], start, days);
+      const eip = fhe.createEIP712(publicKey, [GAME_ADDRESS, LOOT_ADDRESS], start, days);
       const signature = await this.signer.signTypedData(
         eip.domain as never,
         { UserDecryptRequestVerification: eip.types.UserDecryptRequestVerification } as never,
@@ -146,13 +178,13 @@ export class RealHeistClient implements HeistClient {
     return this.#auth;
   }
 
-  async #decrypt(handles: string[]): Promise<Record<string, bigint | boolean | string>> {
+  async #decrypt(handles: string[], contractAddress = GAME_ADDRESS): Promise<Record<string, bigint | boolean | string>> {
     const fhe = await loadFhevm();
     const a = await this.#permit();
     // the ACL grant reaches the gateway a few blocks after the transaction; until then the relayer says no
     return retry(() => fhe.userDecrypt(
-      handles.map(handle => ({ handle, contractAddress: GAME_ADDRESS })),
-      a.privateKey, a.publicKey, a.signature, [GAME_ADDRESS], this.player, a.start, a.days,
+      handles.map(handle => ({ handle, contractAddress })),
+      a.privateKey, a.publicKey, a.signature, [GAME_ADDRESS, LOOT_ADDRESS], this.player, a.start, a.days,
     ) as Promise<Record<string, bigint | boolean | string>>);
   }
 
@@ -239,6 +271,7 @@ export class RealHeistClient implements HeistClient {
   async commitAndResolve(target: number, route: number[], run: StepRunner): Promise<Revealed> {
     let block = 0;
     let out: { success: boolean; caught: boolean; caughtAt: number; gold: number } | null = null;
+    let haul = 0, bars = 0;
     const padded = [...route, ...Array(8 - route.length).fill(PAD)];
     await run('Pulling the heist', [
       { l: 'Encrypting target + route in your browser', d: '9 × externalEuint8, 1 input proof', wait: () => loadFhevm() },
@@ -262,18 +295,26 @@ export class RealHeistClient implements HeistClient {
       { l: 'finalize(): KMS signatures verified onchain', d: 'anyone can check this round now', wait: async () => {
         await this.#syncRoadblocks(block);
       } },
+      { l: 'Your share in HeistGold, decrypted for you alone', d: 'ERC-7984: nobody else sees how much you carried', wait: async () => {
+        const payout = await this.#read<string>('payoutHandle', [this.player], block);
+        const balance = await retry(() => this.lootReader.confidentialBalanceOf(this.player, { blockTag: block }) as Promise<string>);
+        haul = Number((await this.#decrypt([payout]))[payout] ?? 0);
+        bars = /^0x0+$/.test(balance) ? 0 : Number((await this.#decrypt([balance], LOOT_ADDRESS))[balance] ?? 0);
+      } },
     ]);
     const o = out!;
     // every secret of the round is public now: read the roadblocks to show (and re-check) the result
     const fhe = await loadFhevm();
-    const res = await retry(() => fhe.publicDecrypt(this.handles.roadblocks));
+    const [, , , openedH] = await this.#read<[string, string[], string, string]>('planHandles', [this.player], block);
+    const res = await retry(() => fhe.publicDecrypt([...this.handles.roadblocks, openedH]));
     const roadblocks = this.handles.roadblocks.map(h => Number(res.clearValues[h as `0x${string}`])).filter(b => b !== NO_ROADBLOCK);
+    const opened = res.clearValues[openedH as `0x${string}`] === true;
     const outcome: Outcome = o.success ? 'escape' : o.caught ? 'busted' : 'empty';
     const caughtAt = o.caught ? (o.caughtAt === 255 ? 0 : o.caughtAt) : -1;
     // the browser recomputes the result from the revealed secrets; a mismatch would mean a bug, never a choice
-    const local = resolveOutcome(target, route, o.gold, roadblocks);
+    const local = resolveOutcome(target, route, o.gold, roadblocks, opened);
     if (local.caughtAt !== caughtAt || (local.outcome === 'escape') !== o.success) console.warn('onchain result differs from the browser check', { local, o });
-    return { gold: o.gold, roadblocks, target, route: [...route], caughtAt, outcome, handles: this.handles };
+    return { gold: o.gold, roadblocks, target, route: [...route], caughtAt, outcome, handles: this.handles, haul, bars, opened };
   }
 
   /** The three beats every question has: encrypt and send, wait for the coprocessor, decrypt for this player. */

@@ -13,6 +13,12 @@ export interface Tx { fn: string; hash: string; note: string }
 export interface Revealed {
   gold: number; roadblocks: number[]; target: number; route: number[];
   caughtAt: number; outcome: Outcome; handles: { gold: string; roadblocks: string[] };
+  /** gold bars this round paid (HeistGold, ERC-7984): secret, decrypted for the player alone; 0 unless a getaway */
+  haul: number;
+  /** the player's whole HeistGold balance after this round, decrypted for them; null in practice (nothing onchain) */
+  bars: number | null;
+  /** whether the chosen target's safe was open: revealed with the rest, and part of the result */
+  opened: boolean;
 }
 
 export interface HeistClient {
@@ -47,7 +53,10 @@ export class MockHeistClient implements HeistClient {
   #gold = 0;
   #roadblocks: number[] = [];
   /** The tutorial passes known secrets so the walkthrough always ends in a clean getaway. */
-  constructor(private readonly fixed?: { gold: number; roadblocks: number[] }) {}
+  constructor(private readonly fixed?: { gold: number; roadblocks: number[] }) {
+    // the tutorial starts with the gold's safe already open (see store.startSolo)
+    if (fixed) this.#opened.add(fixed.gold);
+  }
 
   #tx(fn: string, note: string) { const hash = hex(32); this.txs.push({ fn, hash, note }); return hash; }
 
@@ -157,8 +166,11 @@ export class MockHeistClient implements HeistClient {
       { l: 'Zama KMS decrypting', d: 'about 20 s on Sepolia, shortened here', ms: 1700 },
       { l: 'finalize(): KMS signatures verified onchain', d: short(h3) },
     ]);
-    const r = resolveOutcome(target, route, this.#gold, this.#roadblocks);
-    return { gold: this.#gold, roadblocks: [...this.#roadblocks], target, route: [...route], caughtAt: r.caughtAt, outcome: r.outcome, handles: this.handles };
+    const opened = this.#opened.has(target);
+    const r = resolveOutcome(target, route, this.#gold, this.#roadblocks, opened);
+    // stand-in for HAUL_MIN + randEuint64(HAUL_SPREAD) bars, minted only on a getaway
+    const haul = r.outcome === 'escape' ? 16 + (crypto.getRandomValues(new Uint8Array(1))[0] & 63) : 0;
+    return { gold: this.#gold, roadblocks: [...this.#roadblocks], target, route: [...route], caughtAt: r.caughtAt, outcome: r.outcome, handles: this.handles, haul, bars: null, opened };
   }
 }
 

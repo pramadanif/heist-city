@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {FHE, ebool, euint8, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint8, euint64, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
+import {HeistGold} from "./HeistGold.sol";
 
 /// @title Heist City
 /// @notice A solo heist on an 8x8 quarter of Paris. The city hides the gold in one of eight targets, the police hide
@@ -11,6 +12,8 @@ import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 ///         them alone. Every action is a public transaction, so the police react to it by sealing one more roadblock:
 ///         they see that you acted, never what you learned. When the plan is in, the outcome is computed on
 ///         ciphertext, then every secret is made publicly decryptable and `finalize` checks the KMS signatures.
+///         A getaway pays a secret haul of gold bars in HeistGold, an ERC-7984 confidential token: everyone learns
+///         that you got away, nobody but you learns how much you carried off.
 /// @dev The rules mirror `frontend/src/game/logic.ts`, `lock.ts` and `web3/heistClient.ts` so the browser can
 ///      re-verify a finished round. Cells are numbered row * 8 + column.
 contract HeistCity is ZamaEthereumConfig {
@@ -35,6 +38,12 @@ contract HeistCity is ZamaEthereumConfig {
     uint8 public constant PAD = 255;
     /// @notice A roadblock slot that blocks nothing (an alarm that did not go off).
     uint8 public constant NO_ROADBLOCK = 254;
+    /// @notice A haul is HAUL_MIN + randEuint64(HAUL_SPREAD) gold bars: 16 to 79, never revealed.
+    uint64 public constant HAUL_MIN = 16;
+    uint64 public constant HAUL_SPREAD = 64;
+
+    /// @notice The loot token. Only this contract can mint it.
+    HeistGold public immutable loot;
 
     enum Phase {
         None,
@@ -69,6 +78,7 @@ contract HeistCity is ZamaEthereumConfig {
         bool finalCaught;
         uint8 finalCaughtAt;
         uint8 finalGold;
+        euint64 payout; // gold bars minted for this round: the haul on a getaway, 0 otherwise; the player's eyes only
     }
 
     struct Safe {
@@ -94,6 +104,7 @@ contract HeistCity is ZamaEthereumConfig {
     event Reinforced(address indexed player, uint8 roadblocks);
     event PlanCommitted(address indexed player);
     event RoundResolved(address indexed player);
+    event Paid(address indexed player);
     event RoundFinalized(address indexed player, bool success, bool caught, uint8 caughtAt, uint8 gold);
 
     // ---------------------------------------------------------------- errors
@@ -109,6 +120,10 @@ contract HeistCity is ZamaEthereumConfig {
     error SafeLocked();
     error TooSoon();
     error NoSightingsLeft();
+
+    constructor(HeistGold loot_) {
+        loot = loot_;
+    }
 
     // ---------------------------------------------------------------- board data
 
@@ -375,6 +390,7 @@ contract HeistCity is ZamaEthereumConfig {
         FHE.makePubliclyDecryptable(r.targetOpened);
         for (uint8 i = 0; i < MAX_ROUTE; i++) FHE.makePubliclyDecryptable(r.route[i]);
         for (uint256 i = 0; i < r.roadblocks.length; i++) FHE.makePubliclyDecryptable(r.roadblocks[i]);
+        _pay(r, player);
         r.phase = Phase.Resolved;
         emit RoundResolved(player);
     }
@@ -439,6 +455,11 @@ contract HeistCity is ZamaEthereumConfig {
         return _safes[player][target].opened;
     }
 
+    /// @notice Gold bars this round paid the player (encrypted; the player can decrypt it, nobody else).
+    function payoutHandle(address player) external view returns (euint64) {
+        return _rounds[player].payout;
+    }
+
     /// @notice Handle of the gold. Handles are public anyway; the ACL is what keeps the value secret.
     function goldHandle(address player) external view returns (euint8) {
         return _rounds[player].gold;
@@ -477,6 +498,19 @@ contract HeistCity is ZamaEthereumConfig {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /// @dev Mint the haul on a getaway, 0 otherwise. Both mint, so a loss and a win look the same in the token; the
+    ///      haul itself stays encrypted and is not part of the public replay.
+    function _pay(Round storage r, address player) private {
+        euint64 haul = FHE.add(FHE.randEuint64(HAUL_SPREAD), HAUL_MIN);
+        euint64 paid = FHE.select(r.success, haul, FHE.asEuint64(0));
+        FHE.allowTransient(paid, address(loot));
+        euint64 minted = loot.mint(player, paid);
+        FHE.allowThis(minted);
+        FHE.allow(minted, player);
+        r.payout = minted;
+        emit Paid(player);
+    }
 
     function _active() private view returns (Round storage r) {
         r = _rounds[msg.sender];

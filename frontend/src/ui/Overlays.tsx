@@ -54,7 +54,9 @@ export function StartScreen() {
   const toggleSound = () => { sfx.setMuted(!muted); set({ muted: !muted }); };
   const go = (p: Page) => { setPage(p); setSel(0); sfx.step(); };
   const items: Item[] = page === 'main' ? [
-    { label: 'Play', action: () => go('play') },
+    // onchain is the game; practice is the fallback, so judges meet the encryption first
+    { label: 'Play onchain', value: 'no wallet needed', action: () => { go('play'); void playOnchain('burner'); } },
+    { label: 'Practice', value: 'offline', action: () => { set({ mode: 'practice', player: null }); start(); } },
     { label: 'Tutorial', action: () => start({ tutorial: true }) },
     { label: 'Versus', locked: true },
     { label: 'How to play', action: () => go('how') },
@@ -136,7 +138,10 @@ export function StartScreen() {
           ))}
         </ul>
       </div>
-      <div className="title-foot">v0.1 · Sepolia testnet · Zama FHEVM</div>
+      <div className="title-foot">
+        <span>v0.1 · Sepolia testnet · built on the Zama Protocol</span>
+        <span className="title-disclaimer">This project is not audited, endorsed or operated by Zama. Use at your own risk.</span>
+      </div>
     </div>
   );
 }

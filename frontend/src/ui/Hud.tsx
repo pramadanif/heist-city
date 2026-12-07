@@ -76,7 +76,9 @@ function StepJob({ view }: { view: StepView }) {
   return (
     <div className="stepper panel" role="status" aria-live="polite">
       <div className="st-title"><LockIcon /> {view.title}</div>
-      {view.steps.some(s => s.state === 'active' && (s.secs ?? 0) >= 3) && <div className="st-paused">Clock paused while Zama computes on encrypted data</div>}
+      {view.steps.some(s => s.state === 'active' && (s.secs ?? 0) >= 45)
+        ? <div className="st-paused">The network is busy right now. Still trying, your clock is paused.</div>
+        : view.steps.some(s => s.state === 'active' && (s.secs ?? 0) >= 3) && <div className="st-paused">Clock paused while Zama computes on encrypted data</div>}
       <ol>
         {view.steps.map((s, i) => (
           <li key={i} className={s.state}>

@@ -2,17 +2,17 @@
 
 `HeistCity.sol` runs a solo heist on Zama FHEVM. Four things stay encrypted onchain:
 
-| Secret | Who can read it during the round |
-| --- | --- |
-| Which of the 8 targets holds the gold | nobody |
-| The police roadblocks (3 at start, one more for every visible action, up to 16) | nobody |
-| Each target's 3-digit safe code | nobody |
-| The player's plan: target and an 8-cell route, padded so its length is hidden | nobody |
+| Secret                                                                          | Who can read it during the round |
+| ------------------------------------------------------------------------------- | -------------------------------- |
+| Which of the 8 targets holds the gold                                           | nobody                           |
+| The police roadblocks (3 at start, one more for every visible action, up to 16) | nobody                           |
+| Each target's 3-digit safe code                                                 | nobody                           |
+| The player's plan: target and an 8-cell route, padded so its length is hidden   | nobody                           |
 
 The player only gets answers decrypted for them alone: scans (is the gold within 3 blocks?), informant tips (east side?
 any roadblock in the north half? a roadblock by this exit?) and safe feedback (right place / wrong place, like
-Mastermind). Every action is a public transaction, so the police react to it with one more encrypted roadblock: they
-see that you acted, never what you learned.
+Mastermind). Every action is a public transaction, so the police react to it with one more encrypted roadblock: they see
+that you acted, never what you learned.
 
 When the plan is in, `resolve` computes the outcome on ciphertext (an invalid route counts as caught) and makes every
 secret of the round publicly decryptable. `finalize` checks the KMS signatures with `FHE.checkSignatures` and records
@@ -38,14 +38,14 @@ npx hardhat --network sepolia heist:state --player 0x...
 
 Worst case seen in tests (16 roadblocks, every safe tried), against the limits of 20M HCU per transaction and 5M depth:
 
-| Transaction | HCU | Depth |
-| --- | ---: | ---: |
-| startSolo | 0.93M | 0.50M |
-| scan | 0.83M | 0.32M |
+| Transaction  |         HCU | Depth |
+| ------------ | ----------: | ----: |
+| startSolo    |       0.93M | 0.50M |
+| scan         |       0.83M | 0.32M |
 | askInformant | up to 2.24M | 0.30M |
-| trySafe | 12.25M | 1.40M |
-| commitPlan | 10.62M | 0.99M |
-| resolve | 10.79M | 0.98M |
+| trySafe      |      12.25M | 1.40M |
+| commitPlan   |      10.62M | 0.99M |
+| resolve      |      10.79M | 0.98M |
 
 ## Known leaks, on purpose
 

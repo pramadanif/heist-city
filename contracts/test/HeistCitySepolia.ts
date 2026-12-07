@@ -36,7 +36,7 @@ describe("HeistCity on Sepolia", function () {
       } catch (e) {
         if (i >= 30) throw e;
         if (i === 0) log(`${label}: waiting for the relayer…`);
-        await new Promise(r => setTimeout(r, 6000));
+        await new Promise((r) => setTimeout(r, 6000));
       }
     }
   }
@@ -83,12 +83,15 @@ describe("HeistCity on Sepolia", function () {
 
     const outH = await retry("read", async () => {
       const h = [...(await game.outcomeHandles(player.address))];
-      if (h.some(x => x === ethers.ZeroHash)) throw new Error("not resolved yet on this node");
+      if (h.some((x) => x === ethers.ZeroHash)) throw new Error("not resolved yet on this node");
       return h;
     });
     const res = await retry("public decrypt", () => fhevm.publicDecrypt(outH));
     log("KMS public decryption done");
-    await send("finalize", game.connect(player).finalize(player.address, res.abiEncodedClearValues, res.decryptionProof));
+    await send(
+      "finalize",
+      game.connect(player).finalize(player.address, res.abiEncodedClearValues, res.decryptionProof),
+    );
 
     await retry("read", async () => {
       if ((await game.phaseOf(player.address)) !== 4n) throw new Error("not finalized yet on this node");

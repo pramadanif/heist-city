@@ -260,7 +260,9 @@ kbd { font: 600 11px var(--mono); background: var(--text); color: var(--ink); bo
 .title-keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 6px 0 0; font: 600 16px var(--cond); }
 .title-keys dt { color: #fff; letter-spacing: .08em; }
 .title-keys dd { margin: 0; color: rgba(255, 255, 255, .7); }
-.title-foot { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); font: 600 13px var(--cond); letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 255, 255, .5); }
+.title-foot { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); display: grid; justify-items: end; gap: 4px; font: 600 13px var(--cond); letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 255, 255, .5); }
+.title-disclaimer { font: 500 12px var(--body, sans-serif); letter-spacing: 0; text-transform: none; color: rgba(255, 255, 255, .62); max-width: min(520px, calc(100vw - 48px)); text-align: right; }
+@media (max-width: 720px) { .title-foot { left: 16px; right: 16px; justify-items: start; } .title-disclaimer { text-align: left; } }
 @media (max-width: 600px) {
   .title-col { left: 20px; justify-content: flex-end; padding-bottom: 56px; gap: 20px; }
   .title-shade { background: linear-gradient(0deg, rgba(4, 6, 12, .85) 0%, rgba(4, 6, 12, .3) 55%, rgba(4, 6, 12, 0) 80%); }

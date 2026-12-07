@@ -24,7 +24,8 @@ export function loadFhevm(): Promise<FhevmInstance> {
   sdk ??= (async () => {
     const { initSDK, createInstance, SepoliaConfig } = await import('@zama-fhe/relayer-sdk/web');
     await initSDK();
-    return createInstance({ ...SepoliaConfig, network: RPC_URL });
+    // relayer SDK 0.4.1 drops the key download now and then ("Impossible to fetch public key"): try again
+    return retry(() => createInstance({ ...SepoliaConfig, network: RPC_URL }), 5, 3000);
   })();
   sdk.catch(() => { sdk = null; });
   return sdk;
@@ -119,9 +120,12 @@ export class RealHeistClient implements HeistClient {
 
   async #encrypt(values: number[]) {
     const fhe = await loadFhevm();
-    const input = fhe.createEncryptedInput(GAME_ADDRESS, this.player);
-    for (const v of values) input.add8(v);
-    return input.encrypt();
+    // the input proof comes from the relayer, which drops a connection now and then
+    return retry(() => {
+      const input = fhe.createEncryptedInput(GAME_ADDRESS, this.player);
+      for (const v of values) input.add8(v);
+      return input.encrypt();
+    }, 5, 3000);
   }
 
   /** One EIP-712 signature per session lets the relayer decrypt this player's answers, for this contract only. */

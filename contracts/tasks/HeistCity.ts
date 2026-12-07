@@ -27,3 +27,92 @@ task("heist:state", "Show a player's public round state")
       );
     }
   });
+
+// The board, as in frontend/src/game/world.ts. Cells are row * 8 + column.
+const TARGET_CELLS = [40, 13, 19, 9, 38, 16, 51, 62];
+const EXIT_CELLS = [0, 31, 58, 32];
+const PAD = 255;
+const touching = (a: number, b: number) => Math.abs((a >> 3) - (b >> 3)) + Math.abs((a & 7) - (b & 7)) === 1;
+
+/**
+ * Check a finished round yourself: decrypt every revealed secret with the public KMS decryption, recompute the
+ * outcome from the rules, and compare it with what finalize() recorded. Needs no key and trusts nobody.
+ *
+ *   npx hardhat --network sepolia heist:verify --player 0x...
+ */
+task("heist:verify", "Recompute a finished round from its revealed secrets")
+  .addParam("player", "The player's address")
+  .addOptionalParam("address", "HeistCity address (defaults to the deployment)")
+  .setAction(async function (args: TaskArguments, hre) {
+    const { fhevm } = hre;
+    await fhevm.initializeCLIApi();
+    const at = args.address ?? (await hre.deployments.get("HeistCity")).address;
+    const game = await hre.ethers.getContractAt("HeistCity", at);
+    const phase = Number(await game.phaseOf(args.player));
+    if (phase < 3) throw new Error(`round is ${PHASES[phase]}: nothing is revealed until resolve()`);
+
+    const [targetH, routeH, validH, openedH] = await game.planHandles(args.player);
+    const blockH = [...(await game.roadblocks(args.player))];
+    const goldH = await game.goldHandle(args.player);
+    const handles = [goldH, targetH, ...routeH, validH, openedH, ...blockH];
+    const clear = (await fhevm.publicDecrypt(handles)).clearValues as Record<string, bigint | boolean>;
+    const n = (h: string) => Number(clear[h]);
+
+    const gold = n(goldH),
+      target = n(targetH),
+      opened = clear[openedH] === true;
+    const route = [...routeH].map(n);
+    const roadblocks = blockH.map(n);
+    const real = route.slice(0, route.indexOf(PAD) < 0 ? 8 : route.indexOf(PAD));
+
+    // the same rules as resolve(), in plain TypeScript
+    const padOk = route.every((c, i) => c !== PAD || route.slice(i).every((x) => x === PAD));
+    let valid =
+      real.length > 0 && padOk && touching(TARGET_CELLS[target], real[0]) && EXIT_CELLS.includes(real[real.length - 1]);
+    for (let i = 1; i < real.length; i++) valid &&= touching(real[i - 1], real[i]);
+    const hit = real.findIndex((c) => roadblocks.includes(c));
+    const caught = !valid || hit >= 0;
+    const caughtAt = !valid ? 0 : hit >= 0 ? hit : 255;
+    const success = target === gold && opened && !caught;
+
+    console.log(`HeistCity ${at}, round ${await game.roundNumber(args.player)} of ${args.player}`);
+    console.log(
+      `  gold at target ${gold}; plan: target ${target} (safe ${opened ? "open" : "shut"}), route ${real.join(" → ") || "(empty)"}`,
+    );
+    console.log(`  roadblocks ${roadblocks.map((b) => (b === 254 ? "–" : b)).join(", ")}`);
+    console.log(`  recomputed: valid=${valid} caught=${caught} caughtAt=${caughtAt} success=${success}`);
+    if (phase < 4) {
+      console.log("  not finalized yet: anyone can call finalize() with the KMS-signed values");
+      return;
+    }
+    const [fs, fc, fat, fg] = await game.finalOutcome(args.player);
+    const same = fs === success && fc === caught && Number(fat) === caughtAt && Number(fg) === gold;
+    console.log(`  finalize() recorded: success=${fs} caught=${fc} caughtAt=${fat} gold=${fg}`);
+    console.log(
+      same ? "  ✓ the recorded result matches the rules" : "  ✕ MISMATCH between the rules and the recorded result",
+    );
+    if (!same) process.exitCode = 1;
+  });
+
+/**
+ * Copy the deployment (address, block and ABI) into the frontend.
+ *
+ *   npx hardhat --network sepolia heist:export
+ */
+task("heist:export", "Write the HeistCity deployment into frontend/src/web3/deployment.json").setAction(async function (
+  _args: TaskArguments,
+  hre,
+) {
+  const fs = await import("fs");
+  const path = await import("path");
+  const d = await hre.deployments.get("HeistCity");
+  const out = {
+    chainId: Number(hre.network.config.chainId),
+    address: d.address,
+    deployBlock: d.receipt?.blockNumber,
+    abi: d.abi,
+  };
+  const file = path.join(hre.config.paths.root, "../frontend/src/web3/deployment.json");
+  fs.writeFileSync(file, JSON.stringify(out, null, 1) + "\n");
+  console.log(`wrote ${path.relative(process.cwd(), file)}: HeistCity ${d.address}`);
+});

@@ -1,5 +1,12 @@
 # Heist City
 
+[![CI](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml/badge.svg)](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml)
+![contract tests](https://img.shields.io/badge/contract%20tests-59%20passing-informational)
+![coverage](https://img.shields.io/badge/line%20coverage-100%25-informational)
+![network](https://img.shields.io/badge/network-Sepolia-informational)
+
+> This project is not audited, endorsed or operated by Zama. Use at your own risk.
+
 A third-person heist game set in Paris, built on the Zama Protocol for the **Zama Developer Program, Mainnet Season 5:
 Confidential Gaming**.
 
@@ -54,7 +61,16 @@ anyone can check it.
 - **Cheating the route does not help.** An illegal route (a jump, padding in the middle, not ending at an exit)
   counts as caught.
 
-The honest limits are written down in [docs/PRIVACY.md](docs/PRIVACY.md).
+Check any finished round yourself, trusting nobody:
+
+```bash
+cd contracts && npx hardhat --network sepolia heist:verify --player <address>
+```
+
+It decrypts the revealed secrets through the public KMS decryption, recomputes the outcome from the rules and compares
+it with what `finalize()` recorded. Details in [docs/FAIRNESS.md](docs/FAIRNESS.md); every criterion mapped to code,
+tests and transactions in [docs/RUBRIC.md](docs/RUBRIC.md); the honest limits in
+[docs/CONFIDENTIALITY.md](docs/CONFIDENTIALITY.md).
 
 ## The waiting
 

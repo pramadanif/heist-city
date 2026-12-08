@@ -13,7 +13,7 @@ const KEY = process.env.ELEVENLABS_API_KEY;
 const MODEL = 'eleven_v3'; // v3 reads the [bracketed] delivery directions below
 // default ElevenLabs voices (usable on the free plan): George, deep and mature, for the Boss; Liam, younger, for
 // the thief; Sarah, warm and assured, for the advert
-const VOICES = { 'THE BOSS': process.env.BOSS_VOICE ?? 'JBFqnCBsd6RMkjVDRZzb', YOU: process.env.THIEF_VOICE ?? 'TX3LPaxmHKxFdv7VOQHJ' };
+const VOICES = { 'THE BOSS': process.env.BOSS_VOICE ?? 'JBFqnCBsd6RMkjVDRZzb', YOU: process.env.THIEF_VOICE ?? 'TX3LPaxmHKxFdv7VOQHJ', NARRATOR: process.env.NARRATOR_VOICE ?? 'EXAVITQu4vr4xnSDxMaL' };
 
 /** How each line is delivered: the subtitle's words with acting directions and pauses. Keyed by the subtitle. */
 const DIRECTION = {
@@ -31,6 +31,8 @@ const DIRECTION = {
   'Then the police win. You have five minutes. Go.': '[cold] Then the police win. [pause] You have five minutes. [urgent] Go.',
 };
 
+/** The jumbotron advert, read as one spot. */
+const SPOT = '[warm, confident] Zama. Confidential, by design. [pause] Imagine using your data… without ever revealing it. With fully homomorphic encryption, it stays encrypted, even while it’s being used. [pause] Private balances. Sealed bids. Hidden game moves. All on a public blockchain. [playful] Tonight, even the police can’t see where the gold is. [pause] [warm] Build it yourself, at docs dot zama dot ai. [softly] Zama.';
 
 const root = new URL('../', import.meta.url);
 const outDir = new URL('public/audio/voice/', root);
@@ -65,4 +67,5 @@ for (const [i, l] of lines.entries()) {
   durations[i] = duration(await clip(`line-${i}`, VOICES[l.who], DIRECTION[l.text] ?? l.text));
 }
 fs.writeFileSync(new URL('src/game/voices.json', root), JSON.stringify(durations, null, 2) + '\n');
+await clip('zama-spot', VOICES.NARRATOR, SPOT);
 console.log('done:', Object.keys(durations).length, 'lines and the spot');

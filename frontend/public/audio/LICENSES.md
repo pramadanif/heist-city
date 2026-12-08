@@ -44,4 +44,4 @@ The car engine is synthesized at runtime with Web Audio oscillators (no sample).
 
 ## Voice
 
-- `voice/line-*.mp3`: briefing dialogue, generated with ElevenLabs text-to-speech (voices "George" and "Liam", model eleven_v3) by `scripts/gen-voices.mjs`. Voices by elevenlabs.io. On the ElevenLabs free plan, output requires attribution and is for non-commercial use only; regenerate on a paid plan before any commercial release.
+- `voice/line-*.mp3` and `voice/zama-spot.mp3`: briefing dialogue and the jumbotron advert, generated with ElevenLabs text-to-speech (voices "George", "Liam" and "Sarah", model eleven_v3) by `scripts/gen-voices.mjs`. Voices by elevenlabs.io. On the ElevenLabs free plan, output requires attribution and is for non-commercial use only; regenerate on a paid plan before any commercial release.

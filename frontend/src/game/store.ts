@@ -234,7 +234,7 @@ export const useGame = create<GameState>((set, get) => {
       // tutorial: the gold is in the bank next to the spawn and the Bridge is clear, so following the guide wins
       const { mode, player } = get();
       const client: HeistClient = !opts.tutorial && mode === 'onchain' && player
-        ? new RealHeistClient(player.signer, player.address)
+        ? new RealHeistClient(player.signer, player.address, player.fuel)
         : new MockHeistClient(opts.tutorial ? { gold: 0, roadblocks: [idx(1, 6), idx(6, 6), idx(0, 3)] } : undefined);
       const brief = !opts.tutorial && !prologueSeen;
       prologueSeen = prologueSeen || brief;

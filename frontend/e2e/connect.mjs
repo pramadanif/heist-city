@@ -1,9 +1,10 @@
 // Time "Play onchain" → playing from a fresh browser profile, step by step, as a stranger would see it.
-//   node e2e/connect.mjs [url]        (Chrome path from CHROME, default: the macOS install)
+//   node e2e/connect.mjs [url] [seconds on the title screen before clicking]   (Chrome from CHROME, default macOS)
 // The timeline is recorded inside the page (every game-state change, stamped), so a slow test harness can't skew it.
 import puppeteer from 'puppeteer-core';
 
 const url = process.argv[2] ?? 'http://localhost:5173/';
+const linger = Number(process.argv[3] ?? 0);
 const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -12,6 +13,7 @@ const page = await browser.newPage();
 page.on('pageerror', e => console.log('PAGE ERROR', e.message));
 await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
 await page.waitForFunction(() => window.__game && [...document.querySelectorAll('button')].some(b => b.textContent.toLowerCase().includes('play onchain')), { timeout: 180000 });
+if (linger) { console.log(`        reading the title screen for ${linger} s`); await sleep(linger * 1000); }
 
 await page.evaluate(() => {
   const t0 = performance.now(), log = (window.__timeline = []);

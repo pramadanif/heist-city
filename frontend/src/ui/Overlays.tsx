@@ -6,6 +6,7 @@ import { EXITS, VAULTS, cellOf, cname, exitAt, vaultAt } from '../game/world';
 import { short } from '../web3/heistClient';
 import { GAME_ADDRESS, EXPLORER, loadFhevm, txUrl } from '../web3/realClient';
 import { LOW_BALANCE, balance, burner, connectWallet, eth, fund, type Player } from '../web3/wallet';
+import { rpc } from '../web3/rpc';
 import { sfx } from '../game/sfx';
 import { LockIcon } from './icons';
 import { FAST_LEFT, bestScore, recordScore, scoreRound } from '../game/clues';
@@ -28,19 +29,23 @@ export function StartScreen() {
   /** Onchain: get a signer, make sure it has gas, warm up the FHE keys, then play against HeistCity.sol. */
   const playOnchain = async (kind: Player['kind']) => {
     if (wallet?.busy) return;
-    loadFhevm().catch(() => {}); // the keys download while the wallet gets ready
+    loadFhevm().catch(() => {}); // usually already loaded on the title screen; otherwise it loads meanwhile
     try {
+      setWallet({ msg: 'Finding a Sepolia node that answers…', busy: true });
+      await rpc();
       setWallet({ msg: kind === 'burner' ? 'Making your burner wallet…' : 'Waiting for your wallet…', busy: true });
       const player = kind === 'burner' ? burner() : await connectWallet();
-      let bal = await balance(player.address);
+      const bal = await balance(player.address);
       if (bal < LOW_BALANCE) {
         if (kind === 'wallet' && bal === 0n) throw new Error('This wallet has no Sepolia ETH. Use the burner, it gets topped up for you.');
         if (kind === 'burner') {
-          setWallet({ msg: `Getting test ETH for ${short(player.address)}…`, busy: true });
-          bal = await fund(player.address);
+          // the top-up takes a block: let it land while the briefing plays; the first transaction waits for it
+          let fueling: Promise<bigint> | null = null;
+          player.fuel = () => (fueling ??= fund(player.address).catch(e => { fueling = null; throw e; }));
+          player.fuel().catch(() => {});
         }
       }
-      setWallet({ msg: `${short(player.address)} · ${eth(bal)} ETH · loading the encryption keys…`, busy: true });
+      setWallet({ msg: `${short(player.address)} · ${bal < LOW_BALANCE && kind === 'burner' ? 'fuelling up' : `${eth(bal)} ETH`} · loading the encryption keys…`, busy: true });
       await loadFhevm();
       set({ mode: 'onchain', player });
       setWallet(null);
@@ -71,6 +76,13 @@ export function StartScreen() {
     { label: 'Sound', value: muted ? 'off' : 'on', action: toggleSound },
     { label: 'Back', action: () => go('main') },
   ] : [{ label: 'Back', action: () => go('main') }];
+
+  // once the city has loaded, fetch the encryption keys in the background, so Play onchain doesn't wait for them
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(() => { loadFhevm().catch(() => {}); }, 1500);
+    return () => clearTimeout(t);
+  }, [ready]);
 
   useEffect(() => {
     if (phase !== 'start' || !ready) return;

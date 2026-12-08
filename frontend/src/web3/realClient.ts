@@ -1,7 +1,8 @@
 // The real client: every move is a transaction to HeistCity.sol on Sepolia, every answer is decrypted for this
 // player through the Zama relayer. Same HeistClient interface as the mock, so the game itself does not change.
 // Waiting steps carry a `wait` promise; the stepper shows them live and the game clock stops while they run.
-import { Contract, JsonRpcProvider, Wallet, type Signer, type TransactionReceipt } from 'ethers';
+import { Contract, Wallet, type Signer, type TransactionReceipt } from 'ethers';
+import { dropRpc, rpcNow, rpcUrl } from './rpc';
 import type { FhevmInstance } from '@zama-fhe/relayer-sdk/web';
 import deployment from './deployment.json';
 import { short, type HeistClient, type Revealed, type Step, type StepRunner, type Tx } from './heistClient';
@@ -9,7 +10,6 @@ import { resolveOutcome, type Heat, type Intel, type Outcome } from '../game/log
 import { EXITS, VAULTS, cname } from '../game/world';
 import { LOCK, type Code, type Feedback } from '../game/lock';
 
-export const RPC_URL = import.meta.env.VITE_SEPOLIA_RPC ?? 'https://ethereum-sepolia-rpc.publicnode.com';
 export const GAME_ADDRESS = deployment.address;
 /** HeistGold, the ERC-7984 loot token the game mints on a getaway. */
 export const LOOT_ADDRESS = deployment.loot.address;
@@ -21,13 +21,30 @@ const NO_ROADBLOCK = 254;
 const KIND = { bartender: 0, cabbie: 1, kid: 2 } as const;
 
 let sdk: Promise<FhevmInstance> | null = null;
-/** Load the WASM and the network keys once per page, in the background as soon as the player picks onchain. */
+/** Seconds one `createInstance` may take before the client blames the RPC and tries the next one. */
+const SETUP_DEADLINE = 40_000;
+/**
+ * Load the WASM and the network keys once per page. The title screen starts this in the background once the city
+ * has loaded, so "Play onchain" usually finds it done.
+ */
 export function loadFhevm(): Promise<FhevmInstance> {
   sdk ??= (async () => {
     const { initSDK, createInstance, SepoliaConfig } = await import('@zama-fhe/relayer-sdk/web');
     await initSDK();
-    // relayer SDK 0.4.1 drops the key download now and then ("Impossible to fetch public key"): try again
-    return retry(() => createInstance({ ...SepoliaConfig, network: RPC_URL }), 5, 3000);
+    // relayer SDK 0.4.1 drops the key download now and then ("Impossible to fetch public key"), and a stalled RPC
+    // can hold it for minutes: give each try a deadline, and move to another RPC when one fails
+    for (let i = 0; ; i++) {
+      const network = await rpcUrl();
+      try {
+        return await Promise.race([
+          createInstance({ ...SepoliaConfig, network }),
+          sleep(SETUP_DEADLINE).then(() => { throw new Error(`setup through ${network} took too long`); }),
+        ]);
+      } catch (e) {
+        if (i >= 4) throw e;
+        await dropRpc();
+      }
+    }
   })();
   sdk.catch(() => { sdk = null; });
   return sdk;
@@ -53,13 +70,13 @@ export class RealHeistClient implements HeistClient {
 
   private readonly signer: Signer;
 
-  constructor(signer: Signer, private readonly player: string) {
+  constructor(signer: Signer, private readonly player: string, private readonly fuel?: () => Promise<unknown>) {
     this.signer = signer;
     // a burner's nonces are ours to count; a browser wallet counts its own
     this.#ownNonce = signer instanceof Wallet;
     this.game = new Contract(GAME_ADDRESS, deployment.abi, this.signer);
-    this.reader = new Contract(GAME_ADDRESS, deployment.abi, new JsonRpcProvider(RPC_URL));
-    this.lootReader = new Contract(LOOT_ADDRESS, deployment.loot.abi, new JsonRpcProvider(RPC_URL));
+    this.reader = new Contract(GAME_ADDRESS, deployment.abi, rpcNow());
+    this.lootReader = new Contract(LOOT_ADDRESS, deployment.loot.abi, rpcNow());
   }
 
   // ------------------------------------------------------------ plumbing
@@ -198,6 +215,7 @@ export class RealHeistClient implements HeistClient {
     let receipt: TransactionReceipt | null = null;
     await run('Sealing the city', [
       { l: 'Loading the encryption keys', d: 'Zama FHEVM, Sepolia', wait: () => loadFhevm() },
+      ...(this.fuel ? [{ l: 'Fuelling your burner with test ETH', d: 'a little Sepolia ETH for gas, one block', wait: this.fuel }] : []),
       { l: 'startSolo() on Sepolia', d: 'randEuint8(8) gold · 3 × randEuint8(64) roadblocks', wait: async () => { await this.#finishOpenRound(); receipt = await this.#send('startSolo()', 'randEuint8(8) gold target, 3 × randEuint8(64) roadblocks', o => this.game.startSolo(o)); } },
       { l: 'ACL: nobody can decrypt these yet', d: 'not you, not the deployer', wait: async () => {
         const block = receipt!.blockNumber;

@@ -24,7 +24,7 @@ got away.
 
 | | What you do | What happens onchain | Time |
 | --- | --- | --- | --- |
-| 1 | **Play → Play onchain.** No extension, no faucet: a wallet is made in your browser and topped up with test ETH. | `startSolo()` draws the gold and three roadblocks with `FHE.randEuint8` | about 30 s, measured from a fresh browser |
+| 1 | **Play → Play onchain.** No extension, no faucet: a wallet is made in your browser and topped up with test ETH. | `startSolo()` draws the gold and three roadblocks with `FHE.randEuint8` | you are in the city at once; it is sealed onchain about 20 s later (measured from a fresh browser with `frontend/e2e/connect.mjs`) |
 | 2 | Walk or drive around the Arc de Triomphe. Press **Q** to scan. | `scan()`: your cell is encrypted in the browser, the distance to the gold is computed on ciphertext, the near/far answer is decrypted for you alone | about 16 s per answer |
 | 3 | Pay an informant (**E**), open the casebook (**C**) to see which targets are ruled out. | `askInformant()`: a yes/no computed on the hidden state | about 16 s |
 | 4 | At the right target's door, press **E** and guess the safe's 3-digit code. | `trySafe()`: scored like Mastermind against a code that is never decrypted | about 16 s per guess |
@@ -114,7 +114,7 @@ is paused, each step shows live, and you can keep walking.
 | [contracts/](contracts) | `HeistCity.sol`, `HeistGold.sol`, 66 Hardhat tests on the FHEVM mock (100% line coverage of both contracts, HCU printed per transaction), a Sepolia end-to-end test, the `heist:verify` task |
 | [frontend/src/game/](frontend/src/game) | the rules, mirrored from the contract and used to re-check a finished round; 40 tests |
 | [frontend/src/web3/](frontend/src/web3) | `RealHeistClient` (Sepolia + Zama relayer), `MockHeistClient` (Practice), the burner wallet |
-| [frontend/api/](frontend/api) | the endpoint that tops up burner wallets with test ETH |
+| [frontend/api/topup.ts](frontend/api/topup.ts) | "getaway fuel": tops up burner wallets with test ETH, limited per wallet, per IP and per hour |
 | [frontend/e2e/](frontend/e2e) | a fresh-browser script that times "Play onchain" to playing |
 | [docs/](docs) | the judges' guide, what the police see, how to check a round |
 

@@ -7,19 +7,19 @@ const isolation = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
 
-/** The same /api/fund as on Vercel, for `npm run dev` (SPONSOR_KEY from the shell environment). */
-const devSponsor = (): Plugin => ({
-  name: 'dev-sponsor',
+/** The same /api/topup as on Vercel, for `npm run dev` (FUEL_KEY from the shell environment, see .env.example). */
+const devTopUp = (): Plugin => ({
+  name: 'dev-topup',
   configureServer(server) {
-    server.middlewares.use('/api/fund', (req, res) => {
+    server.middlewares.use('/api/topup', (req, res) => {
       let raw = '';
       req.on('data', c => { raw += c; });
       req.on('end', async () => {
-        const { sponsor } = await server.ssrLoadModule('/server/sponsor.ts');
+        const { topUp } = await server.ssrLoadModule('/server/topup.ts');
         let address: unknown;
         try { address = JSON.parse(raw).address; } catch { /* bad body */ }
         try {
-          const out = await sponsor(address, req.socket.remoteAddress ?? '');
+          const out = await topUp(address, req.socket.remoteAddress ?? '');
           res.statusCode = out.status;
           res.setHeader('content-type', 'application/json');
           res.end(JSON.stringify(out.body));
@@ -30,7 +30,7 @@ const devSponsor = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [react(), devSponsor()],
+  plugins: [react(), devTopUp()],
   server: { headers: isolation },
   preview: { headers: isolation },
   // the relayer SDK loads its WASM and worker next to itself with import.meta.url

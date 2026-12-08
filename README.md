@@ -18,9 +18,9 @@ got away.
   [`0xad08386aD3518472Effeb8757805CF43c384F1dB`](https://sepolia.etherscan.io/address/0xad08386aD3518472Effeb8757805CF43c384F1dB),
   `HeistGold` (ERC-7984)
   [`0x4a2711e0aAa080BE14909Ee632B1f13f351f542A`](https://sepolia.etherscan.io/address/0x4a2711e0aAa080BE14909Ee632B1f13f351f542A)
-- **Judging in a hurry?** [docs/JUDGES_GUIDE.md](docs/JUDGES_GUIDE.md) maps every criterion to code, a test and a
-  transaction; [docs/WHAT_THE_POLICE_SEE.md](docs/WHAT_THE_POLICE_SEE.md) lists every secret and every leak;
-  [docs/CHECK_A_ROUND.md](docs/CHECK_A_ROUND.md) shows how to recompute any finished heist yourself.
+- **Judging in a hurry?** [docs/EVALUATION.md](docs/EVALUATION.md) maps every criterion to code, a test and a
+  transaction; [docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md) lists every secret and every leak;
+  [docs/VERIFICATION.md](docs/VERIFICATION.md) shows how to recompute any finished heist yourself.
 
 ## One heist in about eight minutes
 
@@ -118,7 +118,7 @@ exists because of FHE.
 | That you got away, after the reveal | the outcome must be checkable; the size of the haul is not |
 
 The full list, with the threat model and what isn't finished, is in
-[docs/WHAT_THE_POLICE_SEE.md](docs/WHAT_THE_POLICE_SEE.md).
+[docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md).
 
 ## Checking the heist
 
@@ -137,7 +137,7 @@ cd contracts && npx hardhat --network sepolia heist:verify --player <address>
 ```
 
 This decrypts the revealed secrets through the public KMS decryption, applies the rules in plain TypeScript and
-compares the result with what `finalize()` recorded. [docs/CHECK_A_ROUND.md](docs/CHECK_A_ROUND.md) has a real run.
+compares the result with what `finalize()` recorded. [docs/VERIFICATION.md](docs/VERIFICATION.md) has a real run.
 
 **A win and a loss look the same onchain.** In two fresh cities with the same number of roadblocks, resolving a
 getaway and resolving a wrong building cost exactly the same gas on the FHEVM mock, 1,983,512, mint included (test "a won heist and a
@@ -193,8 +193,9 @@ is paused, each step shows live, and you can keep walking.
   guessing early probably opened the safe.
 - **Solo only.** The rounds have no stake and a player can walk away from a bad one; a versus mode, where one player
   hides the gold and another hunts it, is the next step.
-- **No keeper yet.** A round left half done is finished by the player's next `startSolo`, or by anyone calling
-  `resolve` and `finalize`, and expires after 30 minutes.
+- **No scheduled keeper yet.** A round left half done is finished by the player's next `startSolo`, by anyone running
+  `npx hardhat --network sepolia heist:night-shift` (it finds committed plans and resolves and finalizes them), or by
+  anyone calling `resolve` and `finalize`; it expires after 30 minutes.
 - **The haul is minted, not won from other players.** HeistGold has no market and no supply cap; it shows ERC-7984
   confidential balances, not an economy.
 
@@ -204,10 +205,10 @@ is paused, each step shows live, and you can keep walking.
 | --- | --- |
 | Confidential state that shapes the game | [One heist in about eight minutes](#one-heist-in-about-eight-minutes), [Why FHE](#why-fhe-and-not-commit-reveal-or-zk) |
 | ERC-7984 where it applies | `contracts/contracts/HeistGold.sol`, [The loot](#the-loot-heistgold-erc-7984) |
-| Onchain randomness players can verify | [Checking the heist](#checking-the-heist), [docs/CHECK_A_ROUND.md](docs/CHECK_A_ROUND.md) |
+| Onchain randomness players can verify | [Checking the heist](#checking-the-heist), [docs/VERIFICATION.md](docs/VERIFICATION.md) |
 | Smart contracts and frontend code | [contracts/](contracts), [frontend/](frontend) |
 | Deployed on Sepolia, a full round end to end | [One real heist, transaction by transaction](#one-real-heist-transaction-by-transaction) |
-| Clear documentation | this README, [docs/JUDGES_GUIDE.md](docs/JUDGES_GUIDE.md), [contracts/README.md](contracts/README.md) |
+| Clear documentation | this README, [docs/EVALUATION.md](docs/EVALUATION.md), [contracts/README.md](contracts/README.md) |
 | The disclaimer, in the app and here | the title screen's footer, and the first line of this file |
 | Working demo, pitch video, X post | the links at the top |
 
@@ -220,7 +221,7 @@ is paused, each step shows live, and you can keep walking.
 | [frontend/src/web3/](frontend/src/web3) | `RealHeistClient` (Sepolia + Zama relayer), `MockHeistClient` (Practice), the burner wallet |
 | [frontend/api/topup.ts](frontend/api/topup.ts) | "getaway fuel": tops up burner wallets with test ETH, limited per wallet, per IP and per hour |
 | [frontend/e2e/](frontend/e2e) | a fresh-browser script that times "Play onchain" to playing |
-| [docs/](docs) | the judges' guide, what the police see, how to check a round |
+| [docs/](docs) | evaluation against the criteria, the privacy model, verification, architecture, testing |
 
 ## Build it yourself
 

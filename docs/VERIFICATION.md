@@ -1,4 +1,4 @@
-# Check a heist yourself: where chance comes from, and how to recompute a round
+# Verification: where chance comes from, and how to recompute any heist yourself
 
 ## Where chance comes from
 

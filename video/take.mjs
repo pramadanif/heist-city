@@ -20,7 +20,17 @@ page.on('console', m => { if (m.type() === 'error') log('console.error', m.text(
 
 let clipNo = 0;
 /** Record `ms` of footage (or until `until()` is true) as one clip, after running `action`. */
+/** Shots recorded in real time run at Medium (about 40 fps here); filmed shots at High (frame rate doesn't matter). */
+let quality = '';
+async function useQuality(q) {
+  if (q === quality) return;
+  quality = q;
+  await page.evaluate(q => window.__game.getState().setQuality(q), q);
+  await sleep(1200); // let the shaders settle before filming
+}
+
 async function shot(name, { ms = 4000, action, until, max = 90000, note = '' } = {}) {
+  await useQuality('medium');
   const id = `${String(++clipNo).padStart(2, '0')}-${name}`;
   const frames = join(dir, 'clips', id);
   const f0 = await page.evaluate(() => window.__rt.frames);
@@ -37,6 +47,7 @@ async function shot(name, { ms = 4000, action, until, max = 90000, note = '' } =
 }
 /** A 3D shot filmed frame by frame (a perfect 60 fps at High quality, however slowly this machine renders). */
 async function filmShot(name, { frames = 240, until, maxFrames, note = '', hold } = {}) {
+  await useQuality('high');
   const id = `${String(++clipNo).padStart(2, '0')}-${name}`;
   if (hold) await page.keyboard.down(hold);
   const f = await film(page, join(dir, 'clips', id), { frames, until, maxFrames });
@@ -111,8 +122,6 @@ log('helpers ready');
 
 // ------------------------------------------------------------ the take
 
-// the best the game can look: High quality (the filmed shots don't depend on the frame rate)
-await page.evaluate(() => window.__game.getState().setQuality('high'));
 await sleep(2500);
 await shot('title', { ms: 6000, note: 'title screen, night-time Paris, the Zama screen at the Arc' });
 

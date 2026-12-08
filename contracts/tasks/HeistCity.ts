@@ -1,5 +1,5 @@
 import { task } from "hardhat/config";
-import type { TaskArguments } from "hardhat/types";
+import type { HardhatRuntimeEnvironment, TaskArguments } from "hardhat/types";
 
 const PHASES = ["None", "Active", "Committed", "Resolved", "Finalized"];
 
@@ -117,3 +117,70 @@ task("heist:export", "Write the HeistCity and HeistGold deployment into frontend
     console.log(`wrote ${path.relative(process.cwd(), file)}: HeistCity ${d.address}, HeistGold ${g.address}`);
   },
 );
+
+/** HeistCity's address: the local deployment record if there is one, else the frontend's copy (as in CI). */
+async function gameAddress(hre: HardhatRuntimeEnvironment) {
+  try {
+    return (await hre.deployments.get("HeistCity")).address;
+  } catch {
+    const fs = await import("fs");
+    const path = await import("path");
+    const file = path.join(hre.config.paths.root, "../frontend/src/web3/deployment.json");
+    return JSON.parse(fs.readFileSync(file, "utf8")).address as string;
+  }
+}
+
+/**
+ * The night shift: finds heists that players left half done (a plan committed, or resolved but not finalized) and
+ * finishes them, so no round stays open. Anyone may do this; the result is decided by the contract and the KMS.
+ *
+ *   npx hardhat --network sepolia heist:night-shift [--blocks 7200] [--player 0x...]
+ */
+task("heist:night-shift", "Resolve and finalize heists left half done")
+  .addOptionalParam("blocks", "How far back to look for committed plans", "7200")
+  .addOptionalParam("player", "Only this player")
+  .setAction(async function (args: TaskArguments, hre) {
+    const { fhevm, ethers } = hre;
+    await fhevm.initializeCLIApi();
+    const at = await gameAddress(hre);
+    const game = await ethers.getContractAt("HeistCity", at);
+    const head = (await ethers.provider.getBlockNumber()) - 3; // public RPCs lag a block or two
+    const players = new Set<string>(args.player ? [ethers.getAddress(args.player)] : []);
+    if (!args.player) {
+      for (let to = head; to > head - Number(args.blocks); to -= 1000) {
+        const from = Math.max(to - 999, head - Number(args.blocks));
+        for (let i = 0; ; i++) {
+          try {
+            for (const e of await game.queryFilter(game.filters.PlanCommitted(), from, to)) players.add(e.args.player);
+            break;
+          } catch (e) {
+            if (i >= 4) throw e;
+            await new Promise((r) => setTimeout(r, 2000));
+          }
+        }
+      }
+    }
+    console.log(`HeistCity ${at}: ${players.size} player(s) committed a plan in the last ${args.blocks} blocks`);
+    for (const player of players) {
+      const phase = Number(await game.phaseOf(player));
+      if (phase !== 2 && phase !== 3) continue;
+      if (phase === 2) {
+        const tx = await game.resolve(player);
+        await tx.wait();
+        console.log(`  ${player}: resolve ${tx.hash}`);
+      }
+      const handles = await (async () => {
+        for (let i = 0; ; i++) {
+          const h = [...(await game.outcomeHandles(player))];
+          if (!h.some((x) => x === ethers.ZeroHash)) return h;
+          if (i >= 10) throw new Error("outcome handles not visible yet");
+          await new Promise((r) => setTimeout(r, 3000));
+        }
+      })();
+      const res = await fhevm.publicDecrypt(handles);
+      const tx = await game.finalize(player, res.abiEncodedClearValues, res.decryptionProof);
+      await tx.wait();
+      console.log(`  ${player}: finalize ${tx.hash}`);
+    }
+    console.log("night shift done");
+  });

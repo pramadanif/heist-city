@@ -1,4 +1,4 @@
-# What the police see in Heist City, and what they never will
+# Privacy model: what the police see, and what they never will
 
 This is the honest list. Everything below is checked by the tests in `contracts/test/HeistCity.ts` unless it says
 otherwise.

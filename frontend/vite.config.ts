@@ -29,8 +29,14 @@ const devTopUp = (): Plugin => ({
   },
 });
 
+/** The share card needs absolute URLs: the public site from VITE_SITE_URL (no trailing slash). */
+const siteUrl = (): Plugin => ({
+  name: 'site-url',
+  transformIndexHtml: html => html.replaceAll('__SITE_URL__', (process.env.VITE_SITE_URL ?? 'https://heist-city.vercel.app').replace(/\/$/, '')),
+});
+
 export default defineConfig({
-  plugins: [react(), devTopUp()],
+  plugins: [react(), devTopUp(), siteUrl()],
   server: { headers: isolation },
   preview: { headers: isolation },
   // the relayer SDK loads its WASM and worker next to itself with import.meta.url

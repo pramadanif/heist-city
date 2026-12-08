@@ -1,0 +1,7 @@
+{
+  "name": "heist-city-video",
+  "private": true,
+  "type": "module",
+  "description": "Records the pitch footage from the real game (dev server) through Chrome's screencast",
+  "dependencies": { "puppeteer-core": "23.11.1" }
+}

@@ -12,7 +12,7 @@ Each Season 5 criterion, the feature that answers it, where it lives and how it 
 | **ERC-7984 confidential token** | A getaway pays a secret haul in HeistGold; the mint always happens (`FHE.select(success, haul, 0)`), the haul is never revealed, balances and transfers are confidential. | `HeistGold.sol`, `HeistCity._pay` | "a getaway pays a secret haul of 16 to 79 bars, for the player's eyes only", "keeps the haul out of the public replay", "a lost heist mints nothing, through the same transaction", "bars add up over rounds and can be sent confidentially" |
 | **Functionality** | A full round runs end to end on Sepolia, from the browser (burner wallet) or from Hardhat. | `frontend/src/web3/realClient.ts`, `contracts/test/HeistCitySepolia.ts` | Sepolia test passing; transactions below |
 | **Gameplay & UX** | 3D Paris, walking and driving, a scanner, informants, a Mastermind-style safe, a getaway chase. Onchain is the main button; no wallet or faucet needed; the clock stops while Zama computes; actions run side by side. | `frontend/src/` | 40 frontend tests (`npm test` in `frontend/`) |
-| **Code quality** | 66 contract tests on the FHEVM mock, 100% line coverage of both contracts; HCU measured per transaction; ESLint and Prettier clean, solhint with no errors (style warnings only). | `contracts/` | `npm test`, `SOLIDITY_COVERAGE=true npx hardhat coverage`, `npm run lint` |
+| **Code quality** | 67 contract tests on the FHEVM mock, 100% line coverage of both contracts; HCU measured per transaction; ESLint and Prettier clean, solhint with no errors (style warnings only). | `contracts/` | `npm test`, `SOLIDITY_COVERAGE=true npx hardhat coverage`, `npm run lint` |
 
 ## One real heist, transaction by transaction
 

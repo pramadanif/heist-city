@@ -94,6 +94,8 @@ function RevealMount() {
  * Renders at most 60 frames a second. On 120 Hz screens the browser would otherwise draw twice as often for no
  * visible gain, doubling the load on the GPU and CPU (heat, fan, and audio crackle when the machine is busy).
  */
+const offline = { on: false, t: 0 };
+
 function FrameCap() {
   const advance = useThree(s => s.advance);
   useFrame(() => { if (import.meta.env.DEV) rt.frames++; });
@@ -102,13 +104,21 @@ function FrameCap() {
     let raf = 0, next = 0;
     // R3F's own loop is off (frameloop="never"); this one steps the scene, with the time in seconds. Frames are
     // due every STEP on a fixed schedule (half a display tick early is fine), so 90, 120 or 144 Hz screens all get 60.
+    let last = 0;
     const loop = (t: number) => {
       raf = requestAnimationFrame(loop);
-      if (t < next - 4) return;
+      if (offline.on || t < next - 4) return;
       next = (t - next > STEP ? t : next) + STEP;
-      advance(t / 1000, true);
+      last = t / 1000;
+      advance(last, true);
     };
     raf = requestAnimationFrame(loop);
+    // dev only, for filming: with offline.on the scene stops following the clock and steps exactly 1/60 s per call,
+    // so a machine that renders 30 fps still films a smooth 60 (video/take.mjs screenshots every step)
+    if (import.meta.env.DEV) Object.assign(window, {
+      __offline: (on: boolean) => { offline.on = on; offline.t = Math.max(offline.t, last); },
+      __step: (n = 1) => { for (let i = 0; i < n; i++) { offline.t += 1 / 60; advance(offline.t, true); } },
+    });
     return () => cancelAnimationFrame(raf);
   }, [advance]);
   return null;
@@ -130,7 +140,7 @@ export function Scene() {
       onCreated={({ gl, scene }) => { gl.toneMapping = THREE.NoToneMapping; gl.debug.checkShaderErrors = false; initAssetLoaders(gl); if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __rt: rt, __game: useGame, __THREE: THREE }); }}
     >
       <FrameCap />
-      <PerformanceMonitor bounds={() => [50, 58]} flipflops={4} onDecline={() => setScale(k => Math.max(0.6, k - 0.15))} onIncline={() => setScale(k => Math.min(1, k + 0.1))} />
+      <PerformanceMonitor bounds={() => [50, 58]} flipflops={4} onDecline={() => { if (!offline.on) setScale(k => Math.max(0.6, k - 0.15)); }} onIncline={() => setScale(k => Math.min(1, k + 0.1))} />
       <fog attach="fog" args={[FOG_COLOR, 320, 2000]} />
       <Suspense fallback={null}>
         <Environment files="/hdri/rustig_koppie_puresky_2k.hdr" background backgroundIntensity={1} environmentIntensity={1}

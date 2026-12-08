@@ -695,6 +695,34 @@ describe("HeistCity", function () {
 
   // ------------------------------------------------------------ budget
 
+  describe("nothing branches on a secret", function () {
+    it("a won heist and a lost heist cost exactly the same gas to resolve", async function () {
+      // the same player in two fresh cities: one gets away with the gold, one walks out of the wrong building
+      const run = async (win: boolean) => {
+        token = await ((await ethers.getContractFactory("HeistGold")) as HeistGold__factory).connect(deployer).deploy();
+        goldAddr = await token.getAddress();
+        game = await ((await ethers.getContractFactory("HeistCity")) as HeistCity__factory).deploy(goldAddr);
+        addr = await game.getAddress();
+        await token.connect(deployer).bind(addr);
+        const { g, route } = await startWinnable();
+        const t = win ? g : (g + 1) % 8;
+        await openSafe(t);
+        await commit(t, pad(win ? route : (findRoute(TARGET_CELLS[t], new Set(await blocks())) ?? route)));
+        const receipt = await (await game.connect(deployer).resolve(alice.address)).wait();
+        const handles = [...(await game.outcomeHandles(alice.address))];
+        const success = (await fhevm.publicDecrypt(handles)).clearValues[handles[0] as `0x${string}`];
+        return { gas: receipt!.gasUsed, success, roadblocks: (await game.publicState(alice.address))[5] };
+      };
+      const won = await run(true),
+        lost = await run(false);
+      expect(won.success).to.eq(true);
+      expect(lost.success).to.eq(false);
+      expect(won.roadblocks).to.eq(lost.roadblocks);
+      expect(won.gas).to.eq(lost.gas);
+      console.log(`      resolve gas: won ${won.gas}, lost ${lost.gas}, ${won.roadblocks} roadblocks`);
+    });
+  });
+
   describe("HeistGold loot (ERC-7984)", function () {
     const bars = async (who: HardhatEthersSigner) => {
       const h = await token.confidentialBalanceOf(who.address);

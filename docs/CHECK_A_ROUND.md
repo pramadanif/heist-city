@@ -1,4 +1,4 @@
-# Fairness: where chance comes from, and how to check a round yourself
+# Check a heist yourself: where chance comes from, and how to recompute a round
 
 ## Where chance comes from
 
@@ -30,7 +30,7 @@ re-roll, because a re-roll would need a decision on a secret.
   ("the right target with its safe still shut gets nothing").
 - **Stall a lost round.** `resolve()` and `finalize()` can be called by anyone.
 
-## Check a finished round yourself
+## Recompute a finished heist
 
 When a round is resolved, the gold, every roadblock, the target, the route, whether the route was legal and whether
 the safe was open all become publicly decryptable. You can recompute the result without trusting the game, the

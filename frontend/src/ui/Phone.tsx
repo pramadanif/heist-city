@@ -27,11 +27,15 @@ export function Phone() {
   const done = tasks.filter(t => t.ok).length;
   const msgs = g.tutorial ? [
     'Training run tonight. The gold is in the Cipher Bank, down by the river. Follow the gold line.',
-    'The city sealed it onchain anyway, encrypted, like a real job. Follow the steps on the right.',
+    'On a real job the city seals the gold onchain, encrypted. Tonight is a drill, so it stays in your browser. Follow the steps on the right.',
   ] : [
     'The gold was moved tonight. It sits in one of eight targets in this quarter: a bank, a casino, shops, a hotel, a museum.',
-    'The city sealed which one onchain, encrypted. The police set three roadblocks the same way. Nobody can read them, not even the cops.',
-    'Careful. Every scan and every tip is a public transaction. The police see you acted and seal another roadblock. Patrols too, if they catch you speeding.',
+    g.mode === 'onchain'
+      ? 'The city sealed which one onchain, encrypted. The police set three roadblocks the same way. Nobody can read them, not even the cops.'
+      : 'Practice run: the city keeps its secrets in your browser, same rules as the real job. Play onchain to have them sealed for real.',
+    g.mode === 'onchain'
+      ? 'Careful. Every scan and every tip is a public transaction. The police see you acted and seal another roadblock. Patrols too, if they catch you speeding.'
+      : 'Careful. Every scan and every tip tips off the police, and they seal another roadblock. Patrols too, if they catch you speeding.',
     'Your scanner and my informants still work. Only you can read what they tell you. Don’t get caught.',
   ];
   const cardAt = 0.3 + msgs.length * STEP;

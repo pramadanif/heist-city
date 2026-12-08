@@ -70,7 +70,7 @@ export const INFORMANTS: Informant[] = [
     question: 'Is there a roadblock next to the exit you name?', needsExit: true,
     x: bank.x - FOOT / 2 - 0.45, z: bank.z + 5.2, heading: -Math.PI / 2 },
   { id: 'bartender', name: 'Margot', role: 'Waitress at the Homomorphic Café', initial: 'M', color: '#ffc94a',
-    line: 'Five hundred euros and I tell you one thing. The cop never hears what you asked me.',
+    line: 'Five hundred euros and I tell you one thing. The cops see you paid me. Never what I said.',
     question: 'Is the gold on the east side of town (columns E to H)?',
     x: cellCenter(2, 4).x - 4, z: cellCenter(2, 4).z + FOOT / 2 + 0.6, heading: 0 },
   { id: 'cabbie', name: 'Didier', role: 'Night-shift taxi driver', initial: 'D', color: '#7cc8ff',

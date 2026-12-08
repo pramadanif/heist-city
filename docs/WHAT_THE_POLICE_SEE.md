@@ -1,4 +1,4 @@
-# Privacy in Heist City: what is hidden, what is not
+# What the police see in Heist City, and what they never will
 
 This is the honest list. Everything below is checked by the tests in `contracts/test/HeistCity.ts` unless it says
 otherwise.
@@ -19,7 +19,7 @@ otherwise.
 The deployer has no decryption right and no admin function in the game. Its one power is `HeistGold.bind`, used once
 at deployment to make HeistCity the only minter; a second call reverts (`AlreadyBound`).
 
-## Public on purpose
+## What the police see, on purpose
 
 The police in the game are everyone watching the chain. They can see:
 
@@ -42,7 +42,7 @@ revealed; they are not needed to check the outcome. The haul is not revealed eit
 and it is what makes a balance private. Everyone can see that a round paid out (it was a getaway), nobody but the
 player can see how many bars, so nobody can total up another player's gold.
 
-## Limits
+## What isn't finished
 
 - **Patrol sightings are reported by the game client.** A modified client can skip them and face fewer roadblocks.
   The contract rate-limits them (15 s cooldown, 5 per round). Everything else is enforced onchain.

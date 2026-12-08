@@ -109,7 +109,7 @@ export function CityMap() {
         <div className="map-canvas"><canvas ref={canvas} width={1100} height={1100} /></div>
         <aside className="map-side">
           {g.mapIntro ? (
-            <div className="map-intro"><small>Welcome to the job</small><b>This is your city</b><p>Eight targets, four exits, three informants. The gold and three police roadblocks are hidden and encrypted onchain. Press <kbd>M</kbd> any time to open this map again.</p></div>
+            <div className="map-intro"><small>Welcome to the job</small><b>This is your city</b><p>Eight targets, four exits, three informants. The gold and three police roadblocks are hidden{g.mode === 'onchain' ? ', encrypted onchain' : ' (in Practice, by your browser)'}. Press <kbd>M</kbd> any time to open this map again.</p></div>
           ) : (
             <div className="map-intro"><small>City map</small><b>Paris, tonight</b></div>
           )}

@@ -14,3 +14,6 @@ contracts/fhevmTemp/
 
 # design reference image (not an original asset; kept out of the public repo)
 Gemini_Generated_Image_*.jpeg
+
+# raw takes, markers and renders for the pitch video (the video itself lives on X/YouTube)
+video/work/

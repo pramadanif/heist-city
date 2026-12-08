@@ -35,7 +35,6 @@ export const MANIFEST: Record<string, string> = {
   ui_hover: 'sfx/ui_hover.mp3',
   vault_unlock: 'sfx/vault_unlock.mp3',
   whoosh: 'sfx/whoosh.mp3',
-  zama_spot: 'voice/zama-spot.mp3',
 };
 
 import { VOICE } from './prologue';

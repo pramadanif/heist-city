@@ -1,117 +1,139 @@
 # Heist City
 
-[![CI](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml/badge.svg)](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml)
-![contract tests](https://img.shields.io/badge/contract%20tests-66%20passing-informational)
-![coverage](https://img.shields.io/badge/line%20coverage-100%25-informational)
-![network](https://img.shields.io/badge/network-Sepolia-informational)
-
 > This project is not audited, endorsed or operated by Zama. Use at your own risk.
 
-A third-person heist game set in Paris, built on the Zama Protocol for the **Zama Developer Program, Mainnet Season 5:
-Confidential Gaming**.
+![network](https://img.shields.io/badge/Sepolia-deployed-informational)
+![contract tests](https://img.shields.io/badge/contract%20tests-66%20passing-informational)
+![coverage](https://img.shields.io/badge/line%20coverage-100%25-informational)
+[![CI](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml/badge.svg)](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml)
 
-The city hides the gold. The police hide their roadblocks. Every safe hides its code. You hide your getaway.
-On a normal blockchain all four would be public and the game would be over before it started. Here they stay
-encrypted onchain the whole round, the outcome is computed on ciphertext, and only then is everything revealed so
-anyone can check it.
+**The police see every move. Not one answer.** A night-time heist in Paris where the gold, the roadblocks, every safe
+code and your getaway are encrypted onchain with the Zama Protocol, and the city works out on ciphertext whether you
+got away.
 
-- **Contracts on Sepolia:** `HeistCity` [`0xad08386aD3518472Effeb8757805CF43c384F1dB`](https://sepolia.etherscan.io/address/0xad08386aD3518472Effeb8757805CF43c384F1dB),
-  `HeistGold` (ERC-7984) [`0x4a2711e0aAa080BE14909Ee632B1f13f351f542A`](https://sepolia.etherscan.io/address/0x4a2711e0aAa080BE14909Ee632B1f13f351f542A)
-- **Play:** open the game, choose **Play → Play onchain**. A wallet is made in your browser and topped up with test
-  ETH, so you need no extension and no faucet. **Practice** plays the same rules offline.
+- **Play:** _live link added with the deployment_ · **Pitch video:** _added on submit day_
+- **Contracts on Sepolia:** `HeistCity`
+  [`0xad08386aD3518472Effeb8757805CF43c384F1dB`](https://sepolia.etherscan.io/address/0xad08386aD3518472Effeb8757805CF43c384F1dB),
+  `HeistGold` (ERC-7984)
+  [`0x4a2711e0aAa080BE14909Ee632B1f13f351f542A`](https://sepolia.etherscan.io/address/0x4a2711e0aAa080BE14909Ee632B1f13f351f542A)
+- **Judging in a hurry?** [docs/JUDGES_GUIDE.md](docs/JUDGES_GUIDE.md) maps every criterion to code, a test and a
+  transaction; [docs/WHAT_THE_POLICE_SEE.md](docs/WHAT_THE_POLICE_SEE.md) lists every secret and every leak;
+  [docs/CHECK_A_ROUND.md](docs/CHECK_A_ROUND.md) shows how to recompute any finished heist yourself.
 
-## What stays secret, and from whom
+## One heist in about eight minutes
 
-| Secret | Drawn by | Who can read it during the round |
+| | What you do | What happens onchain | Time |
+| --- | --- | --- | --- |
+| 1 | **Play → Play onchain.** No extension, no faucet: a wallet is made in your browser and topped up with test ETH. | `startSolo()` draws the gold and three roadblocks with `FHE.randEuint8` | about 30 s, measured from a fresh browser |
+| 2 | Walk or drive around the Arc de Triomphe. Press **Q** to scan. | `scan()`: your cell is encrypted in the browser, the distance to the gold is computed on ciphertext, the near/far answer is decrypted for you alone | about 16 s per answer |
+| 3 | Pay an informant (**E**), open the casebook (**C**) to see which targets are ruled out. | `askInformant()`: a yes/no computed on the hidden state | about 16 s |
+| 4 | At the right target's door, press **E** and guess the safe's 3-digit code. | `trySafe()`: scored like Mastermind against a code that is never decrypted | about 16 s per guess |
+| 5 | Open the map (**M**), draw a route to an exit, pull the heist. | `commitPlan()` (encrypted target and route), `resolve()` on ciphertext, `finalize()` checks the KMS signatures | about a minute, then the getaway plays out |
+| 6 | Press **Verify this round** on the result screen. | Every secret of the round is now public; your browser recomputes the result. A getaway pays a haul in HeistGold that only you can read. | instant |
+
+The game clock (5:00) stops while the city computes, and scans, tips and guesses can be in flight at the same time.
+**Practice** plays the same rules offline, without the chain.
+
+## If this were on a normal chain
+
+| The police would ask… | On a transparent chain | In Heist City |
 | --- | --- | --- |
-| Which of the 8 targets holds the gold | `FHE.randEuint8(8)` | nobody, not even the deployer |
-| The police roadblocks (3 at start, more as you act) | `FHE.randEuint8(64)` | nobody |
-| Each target's 3-digit safe code | `FHE.randEuint8(8) + 1`, per digit | nobody |
-| Your plan: target and route, padded to 8 cells | encrypted in your browser | nobody |
-| The answers to your scans, tips and safe guesses | computed on ciphertext | you alone (`FHE.allow`) |
-| Your haul and your gold balance | `FHE.randEuint64(64) + 16` bars, minted in HeistGold (ERC-7984) | you alone, even after the reveal |
+| Which building holds the gold? | readable in storage from block one | `euint8` drawn by `FHE.randEuint8(8)`, nobody can decrypt it until the reveal |
+| Where are the roadblocks? | readable, so every route is safe | `euint8` cells, one more each time you act, all sealed |
+| What is the safe's code? | readable, so the safe is a formality | three `euint8` digits; your guesses are scored on ciphertext |
+| What did the scan tell you? | readable, so the police know what you know | an `ebool` only you are allowed to decrypt |
+| Which way are you running? | readable, so they wait at your exit | 9 encrypted values, padded so even the length is hidden |
+| How much did you carry off? | a public balance | an ERC-7984 amount the reveal never opens |
 
-## A round
+## What the police see, on purpose
 
-1. **The city seals itself.** `startSolo()` draws the gold and three roadblocks onchain. The ACL lets the contract
-   use them and no one read them.
-2. **Detective work.** Walk or drive around the Arc de Triomphe.
-   - **Scan** (`Q`): is the gold within 3 blocks of you? Your cell is encrypted in the browser; the contract computes
-     the Manhattan distance on ciphertext and returns an encrypted yes/no only you can decrypt.
-   - **Informants** (`E`): yes/no tips computed on the hidden state, such as "is any roadblock in the north half?".
-   - **Safes**: a target can only be hit once its safe is open. Each guess is scored like Mastermind (right digit in
-     the right place, right digit in the wrong place) without the code ever being decrypted. Seven misses and the
-     alarm adds two roadblocks.
-3. **The police react.** Every action is a public transaction, so the police seal one more encrypted roadblock each
-   time. They see *that* you acted, never *what you learned*. That is the core tension, and it only exists because
-   of FHE: on a transparent chain the police would read your answers.
-4. **The heist.** You commit your target and route, encrypted. `resolve()` checks, still on ciphertext, that the
-   route is legal, whether any cell hits a roadblock, and whether you took the right, opened target.
-5. **The reveal.** Every secret of the round becomes publicly decryptable. `finalize()` checks the Zama KMS
-   signatures with `FHE.checkSignatures` and records the result. The browser recomputes the outcome from the revealed
-   values and shows whether it matches.
-6. **The loot.** A getaway pays a secret haul of 16 to 79 gold bars in **HeistGold**, an ERC-7984 confidential token.
-   `resolve()` always mints, `FHE.select(success, haul, 0)`, so the token shows no difference between a win and a
-   loss, and the haul is the one secret the reveal keeps: everyone learns *that* you got away, only you learn *how
-   much*, and only you can read your balance or send bars on.
+Every action is a public transaction, so the police react to it: each scan, tip or patrol sighting seals one more
+encrypted roadblock. They see **that** you acted, never **what you learned**. That trade is the game, and it only
+exists because of FHE.
 
-## Why the result can be trusted
+| Visible to everyone | Why it is public |
+| --- | --- |
+| That you scanned, asked or got spotted, and when | it is what makes the police react: the core tension |
+| Which informant you asked, and for the kid which exit | the question is public, the answer is not |
+| Which safe you are trying and how many guesses | you are standing at its door; the code and how close you are stay hidden |
+| How many roadblocks exist | a count, not their cells |
+| That you got away, after the reveal | the outcome must be checkable; the size of the haul is not |
 
-- **Fair draws.** The gold, the roadblocks and the safe codes come from the FHEVM random generator, and every bound
-  is a power of two, so there is no modulo bias. The deployer has no key to read them.
-- **No early peeking.** The ACL gives each answer to the player alone. Tests check that other players and the
+The full list, with the threat model and what isn't finished, is in
+[docs/WHAT_THE_POLICE_SEE.md](docs/WHAT_THE_POLICE_SEE.md).
+
+## Checking the heist
+
+- **Fair draws.** The gold, the roadblocks, the safe codes and the haul come from the FHEVM random generator, every
+  bound a power of two, so there is no modulo bias. There is no owner and no admin function in the game.
+- **No early peeking.** The ACL gives each answer to the player alone; tests check that other players and the
   deployer cannot decrypt anything.
-- **Verifiable outcome.** After `resolve()` all secrets are public. `finalize()` only accepts cleartexts signed by
-  the KMS, and runs once per round. Anyone can call `resolve` and `finalize`, so a player cannot stall a lost round.
-- **Cheating the route does not help.** An illegal route (a jump, padding in the middle, not ending at an exit)
-  counts as caught.
-
-Check any finished round yourself, trusting nobody:
+- **A result anyone can recompute.** `resolve()` makes every secret of the round publicly decryptable; `finalize()`
+  accepts only cleartexts signed by the Zama KMS (`FHE.checkSignatures`), once. Anyone can call either, so a lost
+  round cannot be stalled.
+- **No shortcut through the rules.** An illegal route counts as caught, and only a target whose safe you opened can
+  pay out. Both are decided on ciphertext, so nothing reverts on a secret.
 
 ```bash
 cd contracts && npx hardhat --network sepolia heist:verify --player <address>
 ```
 
-It decrypts the revealed secrets through the public KMS decryption, recomputes the outcome from the rules and compares
-it with what `finalize()` recorded. Details in [docs/FAIRNESS.md](docs/FAIRNESS.md); every criterion mapped to code,
-tests and transactions in [docs/RUBRIC.md](docs/RUBRIC.md); the honest limits in
-[docs/CONFIDENTIALITY.md](docs/CONFIDENTIALITY.md).
+This decrypts the revealed secrets through the public KMS decryption, applies the rules in plain TypeScript and
+compares the result with what `finalize()` recorded. [docs/CHECK_A_ROUND.md](docs/CHECK_A_ROUND.md) has a real run.
 
-## The waiting
+## The loot: HeistGold (ERC-7984)
 
-Zama computes on encrypted data asynchronously. Measured on Sepolia, a scan comes back in about 16 seconds: about
-7 s to encrypt your cell and get its input proof, one block (about 12 s, partly overlapping) for the transaction, and
-about 3 s for the relayer to decrypt the answer for you. When the Zama testnet relayer is busy it answers 503 and the
-same answer has taken two to five minutes; the client keeps retrying. The game is built for both: the clock stops while the city is computing, a panel shows each step live, and scans, tips
-and safe guesses can be in flight at the same time while you keep moving.
+A getaway pays a secret haul of 16 to 79 gold bars in **HeistGold**, an ERC-7984 confidential token (OpenZeppelin
+Confidential Contracts). `resolve()` always mints `FHE.select(success, haul, 0)`, so the token looks the same after a
+win and a loss, and the haul is the one secret the reveal keeps: everyone learns that you got away, only you learn
+how much, and only you can read your balance or send bars on.
 
-## Repository
+## One real heist, transaction by transaction
+
+| Step | Transaction | Gas |
+| --- | --- | ---: |
+| `startSolo` | [0x0364…de17](https://sepolia.etherscan.io/tx/0x0364dd8cb5667d35d2c006b8d4a705e54fb90dbfa3878d860b369a28fc32de17) | 1,400,069 |
+| `scan` | [0xbcff…2c9d](https://sepolia.etherscan.io/tx/0xbcff0efe8c16ede0c2cbe9f8a494fb50bfd51aaa9b8f5b1ca2ba25a6918d2c9d) | 1,174,756 |
+| `askInformant` | [0x3415…c56b](https://sepolia.etherscan.io/tx/0x34155a2d9f31e488f5a1bd13a00ca1f14a8b328e3bdb27e23c1e9dd96eeac56b) | 809,187 |
+| `trySafe` | [0x4287…83ae](https://sepolia.etherscan.io/tx/0x4287d52bf1067a4195c19e054e655235b32a699f67c322e472ccfc18bc6b83ae) | 5,206,200 |
+| `commitPlan` | [0x90bc…eb74](https://sepolia.etherscan.io/tx/0x90bc7855727c2c07ef957892e62e209822d07b570ae7b17a7303afbf5bfbeb74) | 6,085,606 |
+| `resolve`, with the HeistGold mint | [0xb311…9106](https://sepolia.etherscan.io/tx/0xb311090df9fb102aff210102d0fde47b0f0718dce6ff51822cf7a91b9c619106) | 5,936,924 |
+| `finalize` | [0x9cda…2f45](https://sepolia.etherscan.io/tx/0x9cdaa32778ed07675973f5a69192b11ed22691038ed59dbbbdb03fdc53df2f45) | 489,226 |
+
+## Why a scan takes 16 seconds
+
+Measured on Sepolia: about 7 s to encrypt your cell and get its input proof, one block for the transaction, and about
+3 s for the relayer to decrypt the answer for you. When the Zama testnet relayer is busy it answers 503 and the same
+answer has taken minutes; the client keeps retrying and says so. The city keeps moving while it computes: the clock
+is paused, each step shows live, and you can keep walking.
+
+## Inside the repo
 
 | Path | What |
 | --- | --- |
-| [contracts/](contracts) | `HeistCity.sol`, `HeistGold.sol` (ERC-7984), 66 Hardhat tests on the FHEVM mock (100% line coverage), a Sepolia end-to-end test |
-| [frontend/](frontend) | the game: React, three.js through React Three Fiber, zustand |
-| [frontend/src/game/](frontend/src/game) | the rules, mirrored by the contract and used to re-check a finished round |
-| [frontend/src/web3/](frontend/src/web3) | `RealHeistClient` (Sepolia + Zama relayer), `MockHeistClient` (practice), the burner wallet |
-| [frontend/api/fund.ts](frontend/api/fund.ts) | the sponsor that tops up burner wallets with test ETH |
+| [contracts/](contracts) | `HeistCity.sol`, `HeistGold.sol`, 66 Hardhat tests on the FHEVM mock (100% line coverage of both contracts, HCU printed per transaction), a Sepolia end-to-end test, the `heist:verify` task |
+| [frontend/src/game/](frontend/src/game) | the rules, mirrored from the contract and used to re-check a finished round; 40 tests |
+| [frontend/src/web3/](frontend/src/web3) | `RealHeistClient` (Sepolia + Zama relayer), `MockHeistClient` (Practice), the burner wallet |
+| [frontend/api/](frontend/api) | the endpoint that tops up burner wallets with test ETH |
+| [frontend/e2e/](frontend/e2e) | a fresh-browser script that times "Play onchain" to playing |
+| [docs/](docs) | the judges' guide, what the police see, how to check a round |
 
-## Run it
+## Build it yourself
 
 ```bash
 cd contracts
 npm install
-npm test                                   # 59 tests, prints the HCU each transaction uses
+npm test                                   # 66 tests on the FHEVM mock, prints the HCU each transaction uses
 npx hardhat test --network sepolia test/HeistCitySepolia.ts   # one real round on Sepolia
 
 cd ../frontend
 npm install
 npm run dev                                # http://localhost:5173
-npm test
+npm test                                   # 40 tests
 ```
 
-To let `npm run dev` top up burner wallets, start it with `SPONSOR_KEY=<a funded Sepolia test key>` in the
-environment. On Vercel, set the same variable for the `api/fund` function. Without it, players use their own wallet
-or Practice.
+[frontend/.env.example](frontend/.env.example) lists every setting. Without a top-up key, players use their own
+Sepolia wallet or Practice.
 
 Controls: `WASD` move, `Shift` run, drag to look, `F` car, `Q` scan, `E` talk or open a safe, `C` casebook, `M` map
 and planner, `P` phone.

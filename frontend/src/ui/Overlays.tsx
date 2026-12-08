@@ -58,7 +58,6 @@ export function StartScreen() {
     { label: 'Play onchain', value: 'no wallet needed', action: () => { go('play'); void playOnchain('burner'); } },
     { label: 'Practice', value: 'offline', action: () => { set({ mode: 'practice', player: null }); start(); } },
     { label: 'Tutorial', action: () => start({ tutorial: true }) },
-    { label: 'Versus', locked: true },
     { label: 'How to play', action: () => go('how') },
     { label: 'Settings', action: () => go('settings') },
     { label: 'Credits', action: () => go('credits') },
@@ -120,7 +119,7 @@ export function StartScreen() {
             <p>Cars by Daniel Zhabotinsky and SANYABEAST, CC BY 4.0. "Gourami - Luxury Saloon" by ministephen, CC BY 4.0 (edited). "Boeing737" by manilov.ap and "MD '84 Armored" by Daniel Zhabotinsky, CC BY 4.0 (edited). Characters: Microsoft Rocketbox, MIT.</p>
             <p>Sky, trees and textures: Poly Haven, CC0. Built on the Zama Protocol.</p>
             <p>Music: "Spy Glass", "Ethernight Club", "Night on the Docks" and "Hitman" (edited) by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License, creativecommons.org/licenses/by/4.0. "Smooth Guitar Fanfare" (trimmed) by OwlishMedia, CC BY 4.0. "Dark Stinger 1" by Kresiek The Furry, CC0.</p>
-            <p>Voices: briefing dialogue and the Zama advert generated with ElevenLabs (elevenlabs.io), voices "George", "Liam" and "Sarah".</p>
+            <p>Voices: briefing dialogue generated with ElevenLabs (elevenlabs.io), voices "George" and "Liam".</p>
             <p>Sounds: "Radar Bleep" by dklon and "Car tire squeal skid loop" by qubodup, CC BY 3.0 (both edited). Interface, RPG and sci-fi sounds by Kenney (kenney.nl), CC0. More CC0 sounds by Fantozzi, qubodup, looneybits, ggbotnet, bmaczero, rubberduck, ignasd and fupi via OpenGameArt.</p>
           </div>
         )}

@@ -15,7 +15,7 @@ export const TUTORIAL: TutStep[] = [
     done: s => !s.phoneOpen && !s.mapOpen && s.camMode === 'follow' && s.sealed },
   { title: 'Walk to the bank', text: 'Click the screen to look around with the mouse. Follow the gold line to the marker in front of the Cipher Bank, by the river. Your car is at the kerb (F) if you want it.', keys: 'W A S D',
     mark: { x: bank.x - 12.5, z: bank.z - 2 }, done: () => Math.hypot(rt.px - (bank.x - 12.5), rt.pz - (bank.z - 2)) < 3.5 },
-  { title: 'Scan for the gold', text: 'Ping your scanner. Your position is encrypted, the distance to the gold is computed on ciphertext, and only you can read the answer.', keys: 'Q',
+  { title: 'Scan for the gold', text: 'Use your scanner. Your position is encrypted, the distance to the gold is computed on ciphertext, and only you can read the answer.', keys: 'Q',
     done: s => s.pings.length > 0 },
   { title: 'Ask an informant', text: 'Near means the gold is within three blocks. Now talk to Pip, choose the Bridge exit and pay him. He checks the encrypted roadblocks for you.', keys: 'E',
     mark: { x: pip.x - 1.6, z: pip.z }, done: s => s.askedInformants.includes('kid') },

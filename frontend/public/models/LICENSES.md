@@ -21,7 +21,3 @@ Per-category details (source URLs, authors, changes made) are in the files next 
 ## CC0 (no attribution required)
 
 - Poly Haven: HDRI `rustig_koppie_puresky`; textures `asphalt_02`, `coast_sand_01`, `cobblestone_pavement`, `granite_tile_04`, `leafy_grass`, `patterned_paving`, `precast_stone_paving`, `roof_slates_03`, `white_sandstone_blocks_02`; models `jacaranda_tree` (decimated) and `outdoor_table_chair_set_01`.
-
-## brand/zama-logo.png
-The Zama wordmark (the zama-ai GitHub organisation avatar). It is Zama's trademark and is used only on the in-game
-billboard that promotes Zama, in an entry to the Zama Developer Program. It is not covered by this project's MIT license.

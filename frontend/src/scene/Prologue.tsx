@@ -54,11 +54,13 @@ function useNormalized(url: string, length: number, rear?: RegExp, axis?: RegExp
   }, [scene, length, rear, axis, repaint]);
 }
 
-/** Zama Air livery (yellow body, black tail): the downloaded model wears a real airline's livery, which must not appear in the game. */
+/** Nocturne Air, an invented airline (ivory body, navy tail): the downloaded model wears a real airline's livery,
+ *  which must not appear in the game. */
+const NAVY = '#16233f';
 const cargoLivery = (src: THREE.MeshStandardMaterial) => {
   const m = src.clone();
-  if (/fuselage|Object0[12]/i.test(m.name)) { m.map = null; m.color.set('#ffd208'); m.metalness = 0.25; m.roughness = 0.35; }
-  else if (/tail|kil/i.test(m.name)) { m.map = null; m.color.set('#111111'); m.metalness = 0.3; m.roughness = 0.4; }
+  if (/fuselage|Object0[12]/i.test(m.name)) { m.map = null; m.color.set('#ece8df'); m.metalness = 0.25; m.roughness = 0.35; }
+  else if (/tail|kil/i.test(m.name)) { m.map = null; m.color.set(NAVY); m.metalness = 0.3; m.roughness = 0.4; }
   return m;
 };
 
@@ -68,25 +70,13 @@ function canvasTex(w: number, h: number, paint: (g: CanvasRenderingContext2D, t:
   paint(c.getContext('2d')!, t); return t;
 }
 
-/** The real Zama wordmark (cut from the official avatar, black on yellow) followed by "AIR". */
+/** The Nocturne Air wordmark, navy on the ivory fuselage. */
 function logoTitle() {
-  return canvasTex(1024, 192, (g, t) => {
-    const img = new Image();
-    img.onload = () => {
-      // the avatar is the wordmark centred on yellow
-      const sw = img.naturalWidth * 0.84, sh = img.naturalHeight * 0.22, sx = img.naturalWidth * 0.08, sy = img.naturalHeight * 0.39;
-      const dh = 150, dw = dh * sw / sh;
-      g.clearRect(0, 0, 1024, 192);
-      g.drawImage(img, sx, sy, sw, sh, 20, 21, dw, dh);
-      // keep only the black letters: the avatar's yellow becomes transparent, so the paint shows through
-      const px = g.getImageData(0, 0, 1024, 192), d = px.data;
-      for (let i = 0; i < d.length; i += 4) { const lum = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255; d[i + 3] = d[i + 3] * THREE.MathUtils.clamp((0.75 - lum) / 0.45, 0, 1); d[i] = d[i + 1] = d[i + 2] = 17; }
-      g.putImageData(px, 0, 0);
-      g.fillStyle = '#111111'; g.font = '600 150px "Barlow Condensed", sans-serif'; g.textBaseline = 'middle';
-      g.fillText('AIR', 40 + dw, 100);
-      t.needsUpdate = true;
-    };
-    img.src = '/brand/zama-logo.png';
+  return canvasTex(1024, 192, g => {
+    g.clearRect(0, 0, 1024, 192);
+    g.fillStyle = NAVY; g.textBaseline = 'middle';
+    g.font = '400 168px "Bebas Neue", Impact, sans-serif'; g.fillText('NOCTURNE', 20, 104);
+    g.font = '600 150px "Barlow Condensed", sans-serif'; g.fillText('AIR', 40 + g.measureText('NOCTURNE').width * 1.12, 100);
   });
 }
 
@@ -101,7 +91,7 @@ const windowRow = () => canvasTex(2048, 64, g => {
   g.strokeStyle = '#3a3a3a'; g.lineWidth = 4; g.strokeRect(205, 4, 44, 58); // forward door
 });
 
-/** Livery decals sized from the model's own fuselage and tail: windows, the Zama logo, a Z on the fin, cockpit. */
+/** Livery decals sized from the model's own fuselage and tail: windows, the airline's name, an N on the fin, cockpit. */
 function Titles({ model }: { model: THREE.Object3D }) {
   const parts = useMemo(() => {
     // measured in the plane group's space (the model's own scale included), where the decals are placed
@@ -110,7 +100,7 @@ function Titles({ model }: { model: THREE.Object3D }) {
     const box = (re: RegExp) => { const b = new THREE.Box3(); model.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && re.test((m.material as THREE.Material).name)) { const bb = new THREE.Box3().setFromObject(m).applyMatrix4(inv); b.union(bb); } }); return b; };
     const mat = (map: THREE.Texture) => new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: 0.35, metalness: 0.2, side: THREE.DoubleSide });
     const glow = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false, side: THREE.DoubleSide });
-    const fin = canvasTex(256, 256, g => { g.fillStyle = '#ffd208'; g.font = '400 230px "Bebas Neue", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Z', 128, 140); });
+    const fin = canvasTex(256, 256, g => { g.fillStyle = '#d9b45a'; g.font = '400 230px "Bebas Neue", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', 128, 140); });
     // cockpit glazing, u runs towards the nose, v up the side: two side windows, then the windscreen sweeping up
     const cockpit = canvasTex(256, 128, g => {
       const pane = (pts: number[][]) => {
@@ -209,16 +199,17 @@ function NavLights({ span }: { span: number }) {
     if (strobe.current) strobe.current.opacity = (t % 1.2) < 0.06 || ((t + 0.15) % 1.2) < 0.06 ? 1 : 0;
     if (beacon.current) beacon.current.opacity = (t % 1) < 0.12 ? 1 : 0.1;
   });
-  const dot = (x: number, y: number, z: number, col: THREE.Color, ref?: React.Ref<THREE.MeshBasicMaterial>, r = 0.7) => (
+  const dot = (x: number, y: number, z: number, col: THREE.Color, ref?: React.Ref<THREE.MeshBasicMaterial>, r = 0.28) => (
     <mesh position={[x, y, z]}><sphereGeometry args={[r, 10, 8]} /><meshBasicMaterial ref={ref} color={col} toneMapped={false} transparent /></mesh>
   );
   return (
     <>
       {dot(span / 2, 2, 0, new THREE.Color(0.3, 4, 0.6))}
       {dot(-span / 2, 2, 0, new THREE.Color(4, 0.2, 0.15))}
-      {dot(0, 5.5, -2, new THREE.Color(4, 0.4, 0.2), beacon, 0.6)}
-      {dot(span / 2, 2, -0.5, new THREE.Color(6, 6, 6), strobe, 0.5)}
-      {dot(-span / 2, 2, -0.5, new THREE.Color(6, 6, 6), strobe, 0.5)}
+      {dot(0, 5.5, -2, new THREE.Color(4, 0.4, 0.2), beacon, 0.26)}
+      {/* small, as on a real airliner: bloom makes them read from afar, and close up they stay lamps, not discs */}
+      {dot(span / 2, 2, -0.5, new THREE.Color(6, 6, 6), strobe, 0.26)}
+      {dot(-span / 2, 2, -0.5, new THREE.Color(6, 6, 6), strobe, 0.26)}
       {/* landing lights */}
       <mesh position={[0, 1.6, 8]}><sphereGeometry args={[0.9, 10, 8]} /><meshBasicMaterial color={new THREE.Color(8, 8, 7)} toneMapped={false} /></mesh>
     </>

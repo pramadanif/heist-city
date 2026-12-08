@@ -69,6 +69,18 @@ function sidewalkWalkers(): Walker[] {
 const MORE_WALKERS = sidewalkWalkers();
 
 // Traffic: cars circling blocks clockwise; their boxes are published for collision
+/** A hand-painted placard for the crowd at the Arc, drawn once as an image. */
+const PLACARD = (() => {
+  if (typeof document === 'undefined') return '';
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 592;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#f1ead8'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#1b1d22'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '400 190px "Bebas Neue", Impact, sans-serif'; g.fillText('WHERE IS', 512, 200);
+  g.fillStyle = '#b8741c'; g.fillText('THE GOLD?', 512, 400);
+  return c.toDataURL('image/png');
+})();
+
 export const trafficBoxes: [number, number, number, number][] = [];
 const LOOPS = [
   { x0: CELL * 1, x1: CELL * 3, z0: CELL * 1, z1: CELL * 3, kind: 'sedan' as const, paint: '#5c6670', speed: 9, phase: 0 },
@@ -269,9 +281,9 @@ function TitleHero({ show }: { show: boolean }) {
         <group position={[p.x, 0.02, p.z]} rotation-y={Math.atan2(cop.x - p.x, cop.z - p.z)}><Person kind="waiter" clipsFrom="informant" idle="Idle" /></group>
       ); })()}
       <TitleFleer />
-      {/* a supporter in the crowd holding up a Zama placard, facing the camera */}
+      {/* a bystander in the crowd holding up a hand-painted placard, facing the camera */}
       <group position={[H.x - H.dx * 2.6 + H.dz * 2.1, 0.02, H.z - H.dz * 2.6 - H.dx * 2.1]} rotation-y={Math.atan2(H.dx, H.dz) - 0.35}>
-        <Person kind="man" idle="Cheer" sign="/brand/zama-logo.png" />
+        <Person kind="man" idle="Cheer" sign={PLACARD} />
       </group>
     </group>
     </>

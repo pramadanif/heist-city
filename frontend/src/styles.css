@@ -735,7 +735,7 @@ kbd { border-radius: 2px; }
 
 .plan-warn { color: #ffb3a8; } .plan-warn b { font: 400 20px var(--heavy); }
 
-/* ---------- vault lock ---------- */
+/* ---------- the safe ---------- */
 .lock-overlay { background: rgba(3, 5, 9, .35); }
 .lock { width: min(820px, 100%); }
 .lock-body { display: grid; grid-template-columns: 1.15fr 1fr; gap: 22px; padding: 18px 22px 22px; }

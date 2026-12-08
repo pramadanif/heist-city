@@ -1,4 +1,4 @@
-// The vault lock: three digit wheels, a keypad, and every try so far with its pegs (● right digit in the right
+// The safe: three digit wheels, a keypad, and every try so far with its pegs (● right digit in the right
 // place, ○ right digit in the wrong place). The code stays encrypted; each answer is decrypted for the player only.
 // The clock keeps running while you think.
 import { useEffect, useState } from 'react';

@@ -1,16 +1,16 @@
 {
   "name": "heist-city-contracts",
   "description": "Heist City: an encrypted heist on Zama FHEVM",
-  "version": "0.4.1",
+  "version": "1.0.0",
   "engines": {
     "node": ">=20",
     "npm": ">=7.0.0"
   },
   "license": "BSD-3-Clause-Clear",
-  "homepage": "https://github.com/zama-ai/fhevm-hardhat-template/README.md",
+  "homepage": "https://github.com/pramadanif/heist-city#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zama-ai/fhevm-hardhat-template.git"
+    "url": "git+https://github.com/pramadanif/heist-city.git"
   },
   "keywords": [
     "fhevm",
@@ -18,7 +18,7 @@
     "eth",
     "ethereum",
     "dapps",
-    "wallet",
+    "game",
     "web3",
     "typescript",
     "hardhat"

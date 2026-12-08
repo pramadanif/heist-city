@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CODES, LOCK, codesLeft, lockFeedback, type Attempt } from './lock';
 
-describe('vault lock', () => {
+describe('the safe', () => {
   it('scores exact and near like Mastermind, counting repeats once', () => {
     expect(lockFeedback([1, 2, 3], [1, 2, 3])).toEqual({ exact: 3, near: 0 });
     expect(lockFeedback([3, 1, 2], [1, 2, 3])).toEqual({ exact: 0, near: 3 });

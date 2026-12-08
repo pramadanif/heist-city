@@ -1,6 +1,6 @@
-// The game talks to the chain only through HeistClient. MockHeistClient keeps the secrets in a
-// closure, exactly like ciphertexts the UI cannot read, and only hands them over at finalize.
-// The real client (wagmi + @zama-fhe/react-sdk + HeistCity.sol) will implement the same interface.
+// The game talks to the chain only through HeistClient. RealHeistClient (realClient.ts) plays against HeistCity.sol
+// on Sepolia; MockHeistClient, for Practice and the tutorial, keeps the secrets in a closure, like ciphertexts the UI
+// cannot read, and only hands them over at the reveal.
 import { informantAnswer, pingResult, resolveOutcome, type Heat, type Intel, type Outcome } from '../game/logic';
 import { VAULTS, cellOf, cname, EXITS } from '../game/world';
 import { LOCK, lockFeedback, type Code, type Feedback } from '../game/lock';

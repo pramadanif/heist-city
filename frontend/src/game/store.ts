@@ -54,7 +54,7 @@ interface GameState {
   mapOpen: boolean;
   mapIntro: boolean;
   dialog: string | null;
-  /** vault locks: targets cracked (only these can be hit), guesses so far, locks sealed by their alarm, and the open one */
+  /** safes: targets cracked (only these can be hit), guesses so far, safes locked by their alarm, and the open one */
   cracked: number[];
   lockTries: Record<number, Attempt[]>;
   lockedOut: number[];

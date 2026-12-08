@@ -1,4 +1,4 @@
-// Each target's vault lock: a 3-digit code (digits 1 to 8) drawn at random and kept encrypted. A guess is answered
+// Each target's safe: a 3-digit code (digits 1 to 8) drawn at random and kept encrypted. A guess is answered
 // the way Mastermind answers it: how many digits are right and in the right place, and how many are right but in
 // the wrong place. The contract computes both counts on ciphertext and only the player can decrypt them.
 export const LOCK = {

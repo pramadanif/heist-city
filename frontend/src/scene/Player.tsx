@@ -166,7 +166,7 @@ export function Player() {
       near.npc = null;
       if (rt.mode === 'walk') for (const i of INFORMANTS) if (Math.hypot(i.x - rt.px, i.z - rt.pz) < 3.4) near.npc = i.id;
       const inf = INFORMANTS.find(i => i.id === near.npc);
-      // on foot at a target's door: its vault lock can be tried
+      // on foot at a target's door: its safe can be tried
       near.vault = null;
       if (rt.mode === 'walk') VAULTS.forEach((v, i) => { const d = vaultDoor(v); if (Math.hypot(d.x - rt.px, d.z - rt.pz) < 4.5 && !g.lockedOut.includes(i)) near.vault = i; });
       const lockV = near.vault !== null ? VAULTS[near.vault] : null;

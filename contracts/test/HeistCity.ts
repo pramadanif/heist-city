@@ -9,6 +9,7 @@ const TARGET_CELLS = [40, 13, 19, 9, 38, 16, 51, 62];
 const EXIT_CELLS = [0, 31, 58, 32];
 const PAD = 255;
 const NO_ROADBLOCK = 254;
+const ILLEGAL_ROUTE = 254; // caughtAt for a route that broke the rules
 const MAX_ROUTE = 8;
 const HCU_TX = 20_000_000;
 const HCU_DEPTH = 5_000_000;
@@ -492,6 +493,22 @@ describe("HeistCity", function () {
       expect(after.slice(-2)).to.deep.eq([NO_ROADBLOCK, NO_ROADBLOCK]);
     });
 
+    it("a guess with a digit outside 1 to 8 scores nothing and still uses a try", async function () {
+      await start();
+      await guess(2, [1, 1, 1]);
+      const c = await code(2);
+      // a 0 would be a blank that matches nothing: "is the first digit c[0]?" would read the code one digit at a time
+      for (const g of [
+        [c[0], 0, 0],
+        [c[0], c[1], 9],
+        [0, 0, 0],
+      ]) {
+        expect(await guess(2, g), `guess ${g}`).to.deep.eq({ exact: 0, near: 0 });
+      }
+      expect(await game.safeTries(alice.address, 2)).to.eq(4n);
+      expect(await mineBool(await game.safeOpened(alice.address, 2), alice)).to.eq(false);
+    });
+
     it("rejects a target that does not exist", async function () {
       await start();
       const e = await enc(alice, [1, 2, 3]);
@@ -591,6 +608,8 @@ describe("HeistCity", function () {
       ["padding in the middle", [48, PAD, 56, 57, 58]],
       ["a route that ends away from an exit", [48, 56, 57]],
       ["a route through the target itself", [40, 32]],
+      // rows 8 and up don't exist: without the board check such a route dodges every roadblock
+      ["a route that dips under the map", [48, 56, 64, 65, 66, 58]],
     ];
     for (const [name, route] of invalid) {
       it(`counts ${name} as caught`, async function () {
@@ -599,7 +618,7 @@ describe("HeistCity", function () {
         const out = await resolveAndFinalize();
         expect(out.caught).to.eq(true);
         expect(out.success).to.eq(false);
-        expect(out.caughtAt).to.eq(0);
+        expect(out.caughtAt).to.eq(ILLEGAL_ROUTE);
         const [, , validH] = await game.planHandles(alice.address);
         expect(await fhevm.publicDecryptEbool(validH)).to.eq(false);
       });
@@ -634,7 +653,7 @@ describe("HeistCity", function () {
       await start();
       await commit(0, pad([32]));
       await expect(game.connect(alice).askInformant(0, 0)).to.be.revertedWithCustomError(game, "WrongPhase");
-      await expect(game.connect(alice).startSolo()).to.be.revertedWithCustomError(game, "WrongPhase");
+      await expect(game.connect(alice).startSolo()).to.be.revertedWithCustomError(game, "RoundInProgress");
       const e = await enc(alice, [0, ...pad([32])]);
       await expect(
         game.connect(alice).commitPlan(e.handles[0], e.handles.slice(1, 9) as never, e.inputProof),

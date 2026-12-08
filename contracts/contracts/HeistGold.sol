@@ -14,6 +14,8 @@ contract HeistGold is ERC7984, ZamaEthereumConfig {
     /// @notice The HeistCity contract, the only minter.
     address public game;
 
+    event Bound(address indexed game);
+
     error NotDeployer();
     error AlreadyBound();
     error NotGame();
@@ -27,6 +29,7 @@ contract HeistGold is ERC7984, ZamaEthereumConfig {
         if (msg.sender != deployer) revert NotDeployer();
         if (game != address(0)) revert AlreadyBound();
         game = game_;
+        emit Bound(game_);
     }
 
     /// @notice Gold bars are whole: no decimals.
@@ -34,7 +37,8 @@ contract HeistGold is ERC7984, ZamaEthereumConfig {
         return 0;
     }
 
-    /// @notice Mint an encrypted amount, which may be zero: a lost heist mints nothing, and looks the same.
+    /// @notice Mint an encrypted amount, which may be zero: a lost heist mints zero through the same path, so neither
+    ///         the amount nor the gas tells how much was carried off.
     /// @dev The game passes the amount with FHE.allowTransient(amount, address(this)).
     function mint(address to, euint64 amount) external returns (euint64 minted) {
         if (msg.sender != game) revert NotGame();

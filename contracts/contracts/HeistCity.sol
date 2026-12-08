@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity ^0.8.27;
 
 import {FHE, ebool, euint8, euint64, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
@@ -38,6 +38,15 @@ contract HeistCity is ZamaEthereumConfig {
     uint8 public constant PAD = 255;
     /// @notice A roadblock slot that blocks nothing (an alarm that did not go off).
     uint8 public constant NO_ROADBLOCK = 254;
+    /// @notice The board is 8 by 8: cells 0..63, numbered row * 8 + column.
+    uint8 public constant BOARD_CELLS = 64;
+    /// @notice Cells below this are the north half (rows 1 to 4), what Didier the cabbie is asked about.
+    uint8 public constant NORTH_HALF = 32;
+    uint8 public constant EXITS = 4;
+    /// @notice caughtAt when the route never met a roadblock.
+    uint8 public constant NOT_CAUGHT = 255;
+    /// @notice caughtAt when the route broke the rules (it counts as caught).
+    uint8 public constant ILLEGAL_ROUTE = 254;
     /// @notice A haul is HAUL_MIN + randEuint64(HAUL_SPREAD) gold bars: 16 to 79, never revealed.
     uint64 public constant HAUL_MIN = 16;
     uint64 public constant HAUL_SPREAD = 64;
@@ -73,7 +82,7 @@ contract HeistCity is ZamaEthereumConfig {
         ebool targetOpened;
         ebool caught;
         ebool success;
-        euint8 caughtAt; // index into the route of the first roadblock hit, 255 if none
+        euint8 caughtAt; // the route step of the first roadblock hit; NOT_CAUGHT, or ILLEGAL_ROUTE
         bool finalSuccess;
         bool finalCaught;
         uint8 finalCaughtAt;
@@ -120,6 +129,7 @@ contract HeistCity is ZamaEthereumConfig {
     error SafeLocked();
     error TooSoon();
     error NoSightingsLeft();
+    error RoundInProgress();
 
     constructor(HeistGold loot_) {
         loot = loot_;
@@ -127,7 +137,7 @@ contract HeistCity is ZamaEthereumConfig {
 
     // ---------------------------------------------------------------- board data
 
-    /// @dev Cell of each target, matching VAULTS in frontend/src/game/world.ts.
+    /// @dev Cell of each target, matching the targets in frontend/src/game/world.ts.
     function _targetCell(uint8 i) private pure returns (uint8) {
         uint8[8] memory cells = [40, 13, 19, 9, 38, 16, 51, 62];
         return cells[i];
@@ -146,7 +156,7 @@ contract HeistCity is ZamaEthereumConfig {
     function startSolo() external {
         Round storage r = _rounds[msg.sender];
         if (r.phase == Phase.Committed || r.phase == Phase.Resolved) {
-            if (block.timestamp <= r.startedAt + ROUND_TIME) revert WrongPhase(Phase.Finalized, r.phase);
+            if (block.timestamp <= r.startedAt + ROUND_TIME) revert RoundInProgress();
         }
         _reset(msg.sender);
         r = _rounds[msg.sender];
@@ -164,7 +174,7 @@ contract HeistCity is ZamaEthereumConfig {
         FHE.allowThis(r.goldRow);
         FHE.allowThis(r.goldCol);
 
-        for (uint8 i = 0; i < START_ROADBLOCKS; i++) _addRoadblock(r, FHE.randEuint8(64));
+        for (uint8 i = 0; i < START_ROADBLOCKS; i++) _addRoadblock(r, FHE.randEuint8(BOARD_CELLS));
 
         roundNumber[msg.sender] += 1;
         emit RoundStarted(msg.sender, roundNumber[msg.sender]);
@@ -200,7 +210,7 @@ contract HeistCity is ZamaEthereumConfig {
     function askInformant(uint8 kind, uint8 exitIndex) external {
         Round storage r = _active();
         if (kind > 2) revert BadInformant();
-        if (kind == 2 && exitIndex > 3) revert BadExit();
+        if (kind == 2 && exitIndex >= EXITS) revert BadExit();
         if (r.tips >= MAX_TIPS) revert NoTipsLeft();
         if (r.askedMask & (uint8(1) << kind) != 0) revert AlreadyAsked();
         ebool answer = _tip(r, kind, exitIndex);
@@ -218,7 +228,8 @@ contract HeistCity is ZamaEthereumConfig {
         if (kind == 0) return FHE.ge(r.goldCol, 4);
         answer = FHE.asEbool(false);
         if (kind == 1) {
-            for (uint256 i = 0; i < r.roadblocks.length; i++) answer = FHE.or(answer, FHE.lt(r.roadblocks[i], 32));
+            for (uint256 i = 0; i < r.roadblocks.length; i++)
+                answer = FHE.or(answer, FHE.lt(r.roadblocks[i], NORTH_HALF));
         } else {
             uint8[] memory around = _around(_exitCell(exitIndex));
             for (uint256 i = 0; i < r.roadblocks.length; i++) {
@@ -228,7 +239,7 @@ contract HeistCity is ZamaEthereumConfig {
     }
 
     /// @notice A patrol saw the player speeding or loitering. Reported by the game client; rate limited.
-    /// @dev Honest limitation: a modified client can skip this report. Documented in docs/LEAKAGE.md.
+    /// @dev Honest limitation: a modified client can skip this report. Documented in docs/PRIVACY_MODEL.md.
     function reportSighting() external {
         Round storage r = _active();
         if (r.sightings >= MAX_SIGHTINGS) revert NoSightingsLeft();
@@ -271,6 +282,11 @@ contract HeistCity is ZamaEthereumConfig {
             FHE.fromExternal(d2, inputProof)
         ];
         (euint8 exact, euint8 near) = _feedback(g, s.code);
+        // a digit outside 1..8 would work as a blank that matches nothing and make the safe far easier to read:
+        // such a guess still uses up a try but scores nothing
+        ebool legal = _legalGuess(g);
+        exact = FHE.select(legal, exact, FHE.asEuint8(0));
+        near = FHE.select(legal, near, FHE.asEuint8(0));
         s.opened = FHE.or(s.opened, FHE.eq(exact, LOCK_DIGITS));
         FHE.allowThis(s.opened);
         FHE.allow(s.opened, msg.sender);
@@ -282,28 +298,40 @@ contract HeistCity is ZamaEthereumConfig {
         s.near.push(near);
         emit SafeTried(msg.sender, target, s.tries);
         s.tries += 1;
-        if (s.tries == LOCK_TRIES) {
-            for (uint8 i = 0; i < ALARM_ROADBLOCKS; i++) {
-                _addRoadblock(r, FHE.select(s.opened, FHE.asEuint8(NO_ROADBLOCK), FHE.randEuint8(64)));
-            }
-            emit Reinforced(msg.sender, uint8(r.roadblocks.length));
+        if (s.tries == LOCK_TRIES) _alarm(r, s.opened);
+    }
+
+    /// @dev Every digit is 1..8.
+    function _legalGuess(euint8[3] memory g) private returns (ebool legal) {
+        legal = FHE.asEbool(true);
+        for (uint8 i = 0; i < LOCK_DIGITS; i++) {
+            legal = FHE.and(legal, FHE.and(FHE.ge(g[i], 1), FHE.le(g[i], LOCK_SYMBOLS)));
         }
+    }
+
+    /// @dev The seventh try: two alarm slots always, live roadblocks only if the safe stayed shut, so the chain can't
+    ///      tell whether it opened.
+    function _alarm(Round storage r, ebool opened) private {
+        uint256 before = r.roadblocks.length;
+        for (uint8 i = 0; i < ALARM_ROADBLOCKS; i++) {
+            _addRoadblock(r, FHE.select(opened, FHE.asEuint8(NO_ROADBLOCK), FHE.randEuint8(BOARD_CELLS)));
+        }
+        if (r.roadblocks.length > before) emit Reinforced(msg.sender, uint8(r.roadblocks.length));
     }
 
     /// @dev Mastermind scoring with repeats counted once: near = sum over symbols of min(count in guess, count in code)
     ///      minus exact.
     function _feedback(euint8[3] memory g, euint8[3] memory c) private returns (euint8 exact, euint8 near) {
-        euint8 one = FHE.asEuint8(1);
         euint8 zero = FHE.asEuint8(0);
         exact = zero;
-        for (uint8 i = 0; i < LOCK_DIGITS; i++) exact = FHE.add(exact, FHE.select(FHE.eq(g[i], c[i]), one, zero));
+        for (uint8 i = 0; i < LOCK_DIGITS; i++) exact = FHE.add(exact, FHE.asEuint8(FHE.eq(g[i], c[i])));
         euint8 total = zero;
         for (uint8 sym = 1; sym <= LOCK_SYMBOLS; sym++) {
             euint8 cg = zero;
             euint8 cc = zero;
             for (uint8 i = 0; i < LOCK_DIGITS; i++) {
-                cg = FHE.add(cg, FHE.select(FHE.eq(g[i], sym), one, zero));
-                cc = FHE.add(cc, FHE.select(FHE.eq(c[i], sym), one, zero));
+                cg = FHE.add(cg, FHE.asEuint8(FHE.eq(g[i], sym)));
+                cc = FHE.add(cc, FHE.asEuint8(FHE.eq(c[i], sym)));
             }
             total = FHE.add(total, FHE.min(cg, cc));
         }
@@ -314,8 +342,9 @@ contract HeistCity is ZamaEthereumConfig {
 
     /// @notice Commit the plan: the target and a route of up to 8 cells to an exit, padded with PAD so its length
     ///         stays hidden. All nine values are encrypted in the browser under one input proof.
-    /// @dev Validity is checked on ciphertext: the first cell touches the target, each next cell touches the one
-    ///      before, padding only at the end, and the last real cell is an exit. An invalid route counts as caught.
+    /// @dev Validity is checked on ciphertext: every real cell is on the board, the first touches the target, each
+    ///      next cell touches the one before, padding only at the end, and the last real cell is an exit. An invalid
+    ///      route counts as caught.
     function commitPlan(
         externalEuint8 encTarget,
         externalEuint8[8] calldata encRoute,
@@ -329,18 +358,20 @@ contract HeistCity is ZamaEthereumConfig {
         for (uint8 i = 1; i < TARGETS; i++)
             tCell = FHE.select(FHE.eq(r.target, i), FHE.asEuint8(_targetCell(i)), tCell);
 
-        ebool ok = FHE.not(FHE.eq(r.route[0], PAD));
+        // a cell past 63 would read as a row under the map, where no roadblock can ever be: off the board is illegal
+        ebool ok = FHE.lt(r.route[0], BOARD_CELLS);
         ok = FHE.and(ok, _touching(tCell, r.route[0]));
         euint8 last = r.route[0];
         for (uint8 i = 1; i < MAX_ROUTE; i++) {
             ebool pad = FHE.eq(r.route[i], PAD);
             ebool prevPad = FHE.eq(r.route[i - 1], PAD);
             // after the first padding cell everything is padding; otherwise each cell touches the previous one
-            ok = FHE.and(ok, FHE.or(pad, FHE.and(FHE.not(prevPad), _touching(r.route[i - 1], r.route[i]))));
+            ebool step = FHE.and(FHE.lt(r.route[i], BOARD_CELLS), _touching(r.route[i - 1], r.route[i]));
+            ok = FHE.and(ok, FHE.or(pad, FHE.and(FHE.not(prevPad), step)));
             last = FHE.select(pad, last, r.route[i]);
         }
-        uint8[] memory exits = new uint8[](4);
-        for (uint8 i = 0; i < 4; i++) exits[i] = _exitCell(i);
+        uint8[] memory exits = new uint8[](EXITS);
+        for (uint8 i = 0; i < EXITS; i++) exits[i] = _exitCell(i);
         r.routeValid = FHE.and(ok, _inCells(last, exits));
 
         // only a safe the player opened can be hit
@@ -364,7 +395,7 @@ contract HeistCity is ZamaEthereumConfig {
     function resolve(address player) external {
         Round storage r = _rounds[player];
         if (r.phase != Phase.Committed) revert WrongPhase(Phase.Committed, r.phase);
-        euint8 at = FHE.asEuint8(255);
+        euint8 at = FHE.asEuint8(NOT_CAUGHT);
         for (uint8 k = MAX_ROUTE; k > 0; k--) {
             uint8 i = k - 1;
             ebool blocked = FHE.asEbool(false);
@@ -372,9 +403,9 @@ contract HeistCity is ZamaEthereumConfig {
                 blocked = FHE.or(blocked, FHE.eq(r.route[i], r.roadblocks[j]));
             at = FHE.select(blocked, FHE.asEuint8(i), at);
         }
-        ebool hit = FHE.ne(at, 255);
+        ebool hit = FHE.ne(at, NOT_CAUGHT);
         r.caught = FHE.or(hit, FHE.not(r.routeValid));
-        r.caughtAt = FHE.select(r.routeValid, at, FHE.asEuint8(0));
+        r.caughtAt = FHE.select(r.routeValid, at, FHE.asEuint8(ILLEGAL_ROUTE));
         r.success = FHE.and(FHE.and(FHE.eq(r.target, r.gold), r.targetOpened), FHE.not(r.caught));
 
         FHE.allowThis(r.caught);
@@ -521,7 +552,7 @@ contract HeistCity is ZamaEthereumConfig {
     /// @dev Every action is visible on the chain, so the police seal one more random roadblock (up to the cap).
     function _reinforce(Round storage r) private {
         if (r.roadblocks.length >= MAX_ROADBLOCKS) return;
-        _addRoadblock(r, FHE.randEuint8(64));
+        _addRoadblock(r, FHE.randEuint8(BOARD_CELLS));
         emit Reinforced(msg.sender, uint8(r.roadblocks.length));
     }
 
@@ -551,7 +582,7 @@ contract HeistCity is ZamaEthereumConfig {
     function _around(uint8 cell) private pure returns (uint8[] memory out) {
         uint8[5] memory all;
         uint256 n = 0;
-        for (uint8 x = 0; x < 64; x++) {
+        for (uint8 x = 0; x < BOARD_CELLS; x++) {
             uint8 dr = x >> 3 > cell >> 3 ? (x >> 3) - (cell >> 3) : (cell >> 3) - (x >> 3);
             uint8 dc = x & 7 > cell & 7 ? (x & 7) - (cell & 7) : (cell & 7) - (x & 7);
             if (dr + dc <= 1) all[n++] = x;

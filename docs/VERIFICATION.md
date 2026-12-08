@@ -24,8 +24,9 @@ re-roll, because a re-roll would need a decision on a secret.
 - **Read a secret early.** Answers are coarse (near/far within 3 blocks, yes/no) and each costs a roadblock.
 - **Fake a win.** `finalize()` accepts only cleartexts signed by the Zama KMS (`FHE.checkSignatures`), once per
   round; a forged result reverts ("finalize rejects a forged result").
-- **Cheat the route.** Legality is checked on ciphertext in `commitPlan`. A jump, padding in the middle, a first cell
-  not touching the target or a route that does not end at an exit counts as caught (7 tests, one per case).
+- **Cheat the route.** Legality is checked on ciphertext in `commitPlan`. A cell off the board, a jump, padding in the
+  middle, a first cell not touching the target or a route that does not end at an exit counts as caught (8 tests, one
+  per case).
 - **Win without the safe.** Only a target whose safe the player opened can hold the payout
   ("the right target with its safe still shut gets nothing").
 - **Stall a lost round.** `resolve()` and `finalize()` can be called by anyone.
@@ -42,13 +43,21 @@ npx hardhat --network sepolia heist:verify --player 0xB4d186af4d691DE665a36BDA11
 ```
 
 ```
-HeistCity 0xad08386aD3518472Effeb8757805CF43c384F1dB, round 2 of 0xB4d186af4d691DE665a36BDA1104067e069a15F8
-  gold at target 5; plan: target 0 (safe shut), route 32
-  roadblocks 34, 26, 55, 28, 52
-  recomputed: valid=true caught=false caughtAt=255 success=false
-  finalize() recorded: success=false caught=false caughtAt=255 gold=5
+HeistCity 0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5, round 2 of 0xB4d186af4d691DE665a36BDA1104067e069a15F8
+  gold at target 0; plan: target 0 (safe shut), route 48 → 56 → 64 → 65 → 66 → 58
+  roadblocks 48, 12, 4
+  recomputed: valid=false caught=true caughtAt=254 success=false
+  finalize() recorded: success=false caught=true caughtAt=254 gold=0
   ✓ the recorded result matches the rules
 ```
+
+That round was a deliberate cheat: a route that dips under the map (cells 64 to 66 would be a ninth row, where no
+roadblock can ever be). The contract counted it as an illegal route (`caughtAt` 254, `ILLEGAL_ROUTE`), and the
+recomputation agrees. Transactions: [commitPlan](https://sepolia.etherscan.io/tx/0xd7d69c3132908855a25cebd1a01c341285120eb56c2bb23e0703346cfbf2864a),
+[resolve](https://sepolia.etherscan.io/tx/0x74b1f7299a44bd639a9f19aa9ea9e82af536a8e3d6d2627ac0a5928e1844800f),
+[finalize](https://sepolia.etherscan.io/tx/0xb91d7c0c2c4b1a068f37aa79873e888aaadbc2d728c17126331defba85af4a7f).
+`caughtAt` is the route step of the first roadblock hit, 255 (`NOT_CAUGHT`) for a clean route, or 254
+(`ILLEGAL_ROUTE`) for a route that broke the rules.
 
 The task (`contracts/tasks/HeistCity.ts`) decrypts the revealed handles through the public KMS decryption, applies
 the rules in plain TypeScript and compares them with `finalOutcome`. The game's result screen does the same in the

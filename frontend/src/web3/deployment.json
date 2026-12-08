@@ -1,7 +1,7 @@
 {
  "chainId": 11155111,
- "address": "0xad08386aD3518472Effeb8757805CF43c384F1dB",
- "deployBlock": 12286473,
+ "address": "0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5",
+ "deployBlock": 12295660,
  "abi": [
   {
    "inputs": [
@@ -57,6 +57,11 @@
   {
    "inputs": [],
    "name": "RoundExpired",
+   "type": "error"
+  },
+  {
+   "inputs": [],
+   "name": "RoundInProgress",
    "type": "error"
   },
   {
@@ -342,6 +347,32 @@
   },
   {
    "inputs": [],
+   "name": "BOARD_CELLS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "EXITS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
    "name": "HAUL_MIN",
    "outputs": [
     {
@@ -361,6 +392,19 @@
      "internalType": "uint64",
      "name": "",
      "type": "uint64"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "ILLEGAL_ROUTE",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
     }
    ],
    "stateMutability": "view",
@@ -473,6 +517,32 @@
   {
    "inputs": [],
    "name": "NEAR_BLOCKS",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "NORTH_HALF",
+   "outputs": [
+    {
+     "internalType": "uint8",
+     "name": "",
+     "type": "uint8"
+    }
+   ],
+   "stateMutability": "view",
+   "type": "function"
+  },
+  {
+   "inputs": [],
+   "name": "NOT_CAUGHT",
    "outputs": [
     {
      "internalType": "uint8",
@@ -1111,7 +1181,7 @@
   }
  ],
  "loot": {
-  "address": "0x4a2711e0aAa080BE14909Ee632B1f13f351f542A",
+  "address": "0x7d5cB1fc5bDD3Afa636d07A3D89d0f86e261B7fB",
   "abi": [
    {
     "inputs": [],
@@ -1276,6 +1346,19 @@
      }
     ],
     "name": "AmountDisclosed",
+    "type": "event"
+   },
+   {
+    "anonymous": false,
+    "inputs": [
+     {
+      "indexed": true,
+      "internalType": "address",
+      "name": "game",
+      "type": "address"
+     }
+    ],
+    "name": "Bound",
     "type": "event"
    },
    {

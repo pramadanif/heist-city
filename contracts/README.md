@@ -30,7 +30,7 @@ The rules mirror `frontend/src/game/` so the browser can check a finished round 
 ```bash
 npm install
 npm run compile
-npm test                                     # 67 tests on the FHEVM mock, prints HCU per transaction
+npm test                                     # 69 tests on the FHEVM mock, prints HCU per transaction
 SOLIDITY_COVERAGE=true npx hardhat coverage
 
 npx hardhat vars set PRIVATE_KEY             # or MNEMONIC; stored by Hardhat outside the repo
@@ -50,8 +50,8 @@ Worst case seen in tests (16 roadblocks, every safe tried), against the limits o
 | startSolo                         |       0.93M | 0.50M |
 | scan                              |       0.83M | 0.32M |
 | askInformant                      | up to 2.24M | 0.30M |
-| trySafe                           |      12.25M | 1.40M |
-| commitPlan                        |      10.62M | 0.99M |
+| trySafe                           |      10.03M | 1.40M |
+| commitPlan                        |      11.16M | 0.99M |
 | resolve (with the HeistGold mint) |      11.22M | 1.26M |
 
 ## Known leaks, on purpose

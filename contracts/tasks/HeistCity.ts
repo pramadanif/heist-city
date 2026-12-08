@@ -68,11 +68,15 @@ task("heist:verify", "Recompute a finished round from its revealed secrets")
     // the same rules as resolve(), in plain TypeScript
     const padOk = route.every((c, i) => c !== PAD || route.slice(i).every((x) => x === PAD));
     let valid =
-      real.length > 0 && padOk && touching(TARGET_CELLS[target], real[0]) && EXIT_CELLS.includes(real[real.length - 1]);
+      real.length > 0 &&
+      padOk &&
+      real.every((c) => c < 64) && // a cell past 63 would be a row under the map
+      touching(TARGET_CELLS[target], real[0]) &&
+      EXIT_CELLS.includes(real[real.length - 1]);
     for (let i = 1; i < real.length; i++) valid &&= touching(real[i - 1], real[i]);
     const hit = real.findIndex((c) => roadblocks.includes(c));
     const caught = !valid || hit >= 0;
-    const caughtAt = !valid ? 0 : hit >= 0 ? hit : 255;
+    const caughtAt = !valid ? 254 : hit >= 0 ? hit : 255; // ILLEGAL_ROUTE, the step hit, or NOT_CAUGHT
     const success = target === gold && opened && !caught;
 
     console.log(`HeistCity ${at}, round ${await game.roundNumber(args.player)} of ${args.player}`);

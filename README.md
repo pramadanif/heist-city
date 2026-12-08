@@ -3,7 +3,7 @@
 > This project is not audited, endorsed or operated by Zama. Use at your own risk.
 
 ![network](https://img.shields.io/badge/Sepolia-deployed-informational)
-![contract tests](https://img.shields.io/badge/contract%20tests-67%20passing-informational)
+![contract tests](https://img.shields.io/badge/contract%20tests-69%20passing-informational)
 ![coverage](https://img.shields.io/badge/line%20coverage-100%25-informational)
 [![CI](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml/badge.svg)](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml)
 
@@ -15,9 +15,9 @@ got away.
 
 - **Play:** _live link added with the deployment_ · **Pitch video:** _added on submit day_
 - **Contracts on Sepolia:** `HeistCity`
-  [`0xad08386aD3518472Effeb8757805CF43c384F1dB`](https://sepolia.etherscan.io/address/0xad08386aD3518472Effeb8757805CF43c384F1dB),
+  [`0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5`](https://sepolia.etherscan.io/address/0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5),
   `HeistGold` (ERC-7984)
-  [`0x4a2711e0aAa080BE14909Ee632B1f13f351f542A`](https://sepolia.etherscan.io/address/0x4a2711e0aAa080BE14909Ee632B1f13f351f542A)
+  [`0x7d5cB1fc5bDD3Afa636d07A3D89d0f86e261B7fB`](https://sepolia.etherscan.io/address/0x7d5cB1fc5bDD3Afa636d07A3D89d0f86e261B7fB)
 - **Judging in a hurry?** [docs/EVALUATION.md](docs/EVALUATION.md) maps every criterion to code, a test and a
   transaction; [docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md) lists every secret and every leak;
   [docs/VERIFICATION.md](docs/VERIFICATION.md) shows how to recompute any finished heist yourself.
@@ -139,9 +139,10 @@ cd contracts && npx hardhat --network sepolia heist:verify --player <address>
 This decrypts the revealed secrets through the public KMS decryption, applies the rules in plain TypeScript and
 compares the result with what `finalize()` recorded. [docs/VERIFICATION.md](docs/VERIFICATION.md) has a real run.
 
-**A win and a loss look the same onchain.** In two fresh cities with the same number of roadblocks, resolving a
-getaway and resolving a wrong building cost exactly the same gas on the FHEVM mock, 1,983,512, mint included (test "a won heist and a
-lost heist cost exactly the same gas to resolve").
+**Nothing branches on a secret.** The outcome is public once the round is revealed, but the work that decides it never
+depends on it: in two fresh cities with the same number of roadblocks, resolving a getaway and resolving a wrong
+building cost exactly the same gas on the FHEVM mock, 1,983,536, mint included (test "a won heist and a lost heist
+cost exactly the same gas to resolve").
 
 ## Try to cheat the city
 
@@ -151,8 +152,10 @@ lost heist cost exactly the same gas to resolve").
 | Decrypt another player's scan answer | refused | "hides the answer from everyone else" |
 | Send someone else's encrypted cell as yours | rejected: an input proof is bound to its sender | "rejects an encrypted cell made for another player" |
 | Ask the same informant twice, or a third one | reverts | "each informant answers once and two tips is the limit" |
+| Guess a safe with a blank digit (0 or 9) to read the code one place at a time | the guess scores nothing and still uses a try | "a guess with a digit outside 1 to 8 scores nothing and still uses a try" |
 | Brute-force a safe | seven tries, then it locks and the alarm seals two roadblocks | "on the seventh miss the alarm adds two live roadblocks and the safe locks" |
 | Hit the right building without opening its safe | nothing is paid | "the right target with its safe still shut gets nothing" |
+| Send a route that dips under the map (cells 64 and up, a ninth row where no roadblock can be) | counted as caught, `caughtAt` 254; [tried on Sepolia](https://sepolia.etherscan.io/tx/0x74b1f7299a44bd639a9f19aa9ea9e82af536a8e3d6d2627ac0a5928e1844800f) | "counts a route that dips under the map as caught" |
 | Jump across the map, or hide padding in the middle of a route | counted as caught | "counts a jump between cells as caught", "counts padding in the middle as caught" |
 | Submit a better result to `finalize()` | reverts: the KMS signatures don't match | "finalize rejects a forged result" |
 | Finalize the same round twice | reverts | "finalize cannot be replayed" |
@@ -162,21 +165,21 @@ lost heist cost exactly the same gas to resolve").
 ## The loot: HeistGold (ERC-7984)
 
 A getaway pays a secret haul of 16 to 79 gold bars in **HeistGold**, an ERC-7984 confidential token (OpenZeppelin
-Confidential Contracts). `resolve()` always mints `FHE.select(success, haul, 0)`, so the token looks the same after a
-win and a loss, and the haul is the one secret the reveal keeps: everyone learns that you got away, only you learn
+Confidential Contracts). `resolve()` always mints `FHE.select(success, haul, 0)`, through the same path for a win and a
+loss, and the haul is the one secret the reveal keeps: everyone learns that you got away, only you learn
 how much, and only you can read your balance or send bars on.
 
 ## One real heist, transaction by transaction
 
 | Step | Transaction | Gas |
 | --- | --- | ---: |
-| `startSolo` | [0x0364…de17](https://sepolia.etherscan.io/tx/0x0364dd8cb5667d35d2c006b8d4a705e54fb90dbfa3878d860b369a28fc32de17) | 1,400,069 |
-| `scan` | [0xbcff…2c9d](https://sepolia.etherscan.io/tx/0xbcff0efe8c16ede0c2cbe9f8a494fb50bfd51aaa9b8f5b1ca2ba25a6918d2c9d) | 1,174,756 |
-| `askInformant` | [0x3415…c56b](https://sepolia.etherscan.io/tx/0x34155a2d9f31e488f5a1bd13a00ca1f14a8b328e3bdb27e23c1e9dd96eeac56b) | 809,187 |
-| `trySafe` | [0x4287…83ae](https://sepolia.etherscan.io/tx/0x4287d52bf1067a4195c19e054e655235b32a699f67c322e472ccfc18bc6b83ae) | 5,206,200 |
-| `commitPlan` | [0x90bc…eb74](https://sepolia.etherscan.io/tx/0x90bc7855727c2c07ef957892e62e209822d07b570ae7b17a7303afbf5bfbeb74) | 6,085,606 |
-| `resolve`, with the HeistGold mint | [0xb311…9106](https://sepolia.etherscan.io/tx/0xb311090df9fb102aff210102d0fde47b0f0718dce6ff51822cf7a91b9c619106) | 5,936,924 |
-| `finalize` | [0x9cda…2f45](https://sepolia.etherscan.io/tx/0x9cdaa32778ed07675973f5a69192b11ed22691038ed59dbbbdb03fdc53df2f45) | 489,226 |
+| `startSolo` | [0x53bb…5e70](https://sepolia.etherscan.io/tx/0x53bbc72a347b23e5907c7a9e92a187b5067e54f50f0c287b0644c0de68305e70) | 2,308,034 |
+| `scan` | [0x9bcd…db95](https://sepolia.etherscan.io/tx/0x9bcd6e13b50439d30e35cb46f23db4f6434d9f5724fd21cf642589249bb5db95) | 1,174,730 |
+| `askInformant` | [0x1cc4…2679](https://sepolia.etherscan.io/tx/0x1cc4dee3e84bebfbd60bce40e8fb60bf6051ab450943dd12436c0a18d2df2679) | 809,165 |
+| `trySafe` | [0x0054…5da5](https://sepolia.etherscan.io/tx/0x0054f742933e58713851c20535cfde15e616f56f8932a6c95f9cd920bcb55da5) | 5,236,202 |
+| `commitPlan` | [0xc703…b6ef](https://sepolia.etherscan.io/tx/0xc703b80d8e3bdc8eb5620f897977012e98afabecb64ede98f89eba4ed6c1b6ef) | 6,281,834 |
+| `resolve`, with the HeistGold mint | [0xb026…fd12](https://sepolia.etherscan.io/tx/0xb0262a35f37662ec1ff5bb648579743e82b5af08d4c99b7b612e59175135fd12) | 6,099,450 |
+| `finalize` | [0x67e6…56ff](https://sepolia.etherscan.io/tx/0x67e6fdd1f457d847cf8d6c255e293fba10c670dc94d85a6e0cf4bf03219e56ff) | 489,271 |
 
 ## Why a scan takes 16 seconds
 
@@ -216,8 +219,8 @@ is paused, each step shows live, and you can keep walking.
 
 | Path | What |
 | --- | --- |
-| [contracts/](contracts) | `HeistCity.sol`, `HeistGold.sol`, 67 Hardhat tests on the FHEVM mock (100% line coverage of both contracts, HCU printed per transaction), a Sepolia end-to-end test, the `heist:verify` task |
-| [frontend/src/game/](frontend/src/game) | the rules, mirrored from the contract and used to re-check a finished round; 40 tests |
+| [contracts/](contracts) | `HeistCity.sol`, `HeistGold.sol`, 69 Hardhat tests on the FHEVM mock (100% line coverage of both contracts, HCU printed per transaction), a Sepolia end-to-end test, the `heist:verify` task |
+| [frontend/src/game/](frontend/src/game) | the rules, mirrored from the contract and used to re-check a finished round; 41 tests |
 | [frontend/src/web3/](frontend/src/web3) | `RealHeistClient` (Sepolia + Zama relayer), `MockHeistClient` (Practice), the burner wallet |
 | [frontend/api/topup.ts](frontend/api/topup.ts) | "getaway fuel": tops up burner wallets with test ETH, limited per wallet, per IP and per hour |
 | [frontend/e2e/](frontend/e2e) | a fresh-browser script that times "Play onchain" to playing |
@@ -228,13 +231,13 @@ is paused, each step shows live, and you can keep walking.
 ```bash
 cd contracts
 npm install
-npm test                                   # 67 tests on the FHEVM mock, prints the HCU each transaction uses
+npm test                                   # 69 tests on the FHEVM mock, prints the HCU each transaction uses
 npx hardhat test --network sepolia test/HeistCitySepolia.ts   # one real round on Sepolia
 
 cd ../frontend
 npm install
 npm run dev                                # http://localhost:5173
-npm test                                   # 40 tests
+npm test                                   # 41 tests
 ```
 
 [frontend/.env.example](frontend/.env.example) lists every setting. Without a top-up key, players use their own

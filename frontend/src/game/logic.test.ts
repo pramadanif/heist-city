@@ -28,6 +28,10 @@ describe('route rules', () => {
     expect(routeValid(BANK, [idx(6, 0)])).toBe(false);
     expect(routeValid(null, bankRoute)).toBe(false);
   });
+  it('rejects a route that dips under the map, as the contract does', () => {
+    // rows 8 and up don't exist; without this check such a route would dodge every roadblock
+    expect(routeValid(BANK, [idx(6, 0), idx(7, 0), 64, 65, 66, idx(7, 2)])).toBe(false);
+  });
   it('offers only neighbours of the route end as next steps', () => {
     const next = nextCells(BANK, []);
     expect(next.sort()).toEqual([idx(4, 0), idx(5, 1), idx(6, 0)].sort());

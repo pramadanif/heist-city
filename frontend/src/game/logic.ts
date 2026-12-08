@@ -1,6 +1,6 @@
 // Pure game rules. These mirror what HeistCity.sol computes homomorphically, so the
 // browser can re-verify a finalized round and the planner can reason over decrypted tips.
-import { EXITS, VAULTS, exitAt, cellOf, idx } from './world';
+import { EXITS, N, VAULTS, exitAt, cellOf, idx } from './world';
 
 /** What a scan says: the gold is near (within 3 blocks) or far. One comparison on ciphertext, about one bit. */
 export type Heat = 'NEAR' | 'FAR';
@@ -67,7 +67,8 @@ export function nextCells(target: number | null, route: number[]): number[] {
 export function routeValid(target: number | null, route: number[]): boolean {
   if (target === null || route.length === 0 || route.length > MAX_ROUTE) return false;
   let prev = idx(VAULTS[target].r, VAULTS[target].c);
-  for (const cell of route) { if (!adjacent(prev, cell)) return false; prev = cell; }
+  // every cell on the board (HeistCity.sol: a cell past 63 would read as a row under the map), each touching the last
+  for (const cell of route) { if (cell < 0 || cell >= N * N || !adjacent(prev, cell)) return false; prev = cell; }
   // no rule against revisiting a cell, same as HeistCity.sol; the planner (nextCells) never offers one anyway
   return isExitCell(route[route.length - 1]);
 }

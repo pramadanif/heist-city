@@ -12,5 +12,5 @@ const func: DeployFunction = async function (hre: HardhatRuntimeEnvironment) {
   console.log(`HeistGold: ${gold.address}\nHeistCity: ${city.address}`);
 };
 export default func;
-func.id = "deploy_heistCity_v2"; // id required to prevent reexecution
+func.id = "deploy_heistCity_v3"; // id required to prevent reexecution
 func.tags = ["HeistCity"];

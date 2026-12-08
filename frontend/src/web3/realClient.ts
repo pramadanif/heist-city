@@ -328,7 +328,8 @@ export class RealHeistClient implements HeistClient {
     const roadblocks = this.handles.roadblocks.map(h => Number(res.clearValues[h as `0x${string}`])).filter(b => b !== NO_ROADBLOCK);
     const opened = res.clearValues[openedH as `0x${string}`] === true;
     const outcome: Outcome = o.success ? 'escape' : o.caught ? 'busted' : 'empty';
-    const caughtAt = o.caught ? (o.caughtAt === 255 ? 0 : o.caughtAt) : -1;
+    // the contract reports NOT_CAUGHT (255) or ILLEGAL_ROUTE (254); the game counts an illegal route as caught at once
+    const caughtAt = o.caught ? (o.caughtAt >= 254 ? 0 : o.caughtAt) : -1;
     // the browser recomputes the result from the revealed secrets; a mismatch would mean a bug, never a choice
     const local = resolveOutcome(target, route, o.gold, roadblocks, opened);
     if (local.caughtAt !== caughtAt || (local.outcome === 'escape') !== o.success) console.warn('onchain result differs from the browser check', { local, o });

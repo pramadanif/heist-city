@@ -39,7 +39,7 @@ export interface Score { stars: number; total: number; rank: string; parts: { la
 export function scoreRound(outcome: Outcome, secondsLeft: number, cashLeft: number): Score {
   const escaped = outcome !== 'busted', gold = outcome === 'escape', fast = escaped && secondsLeft >= FAST_LEFT;
   const parts = [
-    { label: 'Gold', value: gold ? 1_200_000 : 0 },
+    { label: 'Your cut of the gold', value: gold ? 1_200_000 : 0 },
     { label: 'Clean getaway', value: escaped ? 300_000 : 0 },
     { label: 'Time left', value: escaped ? Math.max(0, Math.round(secondsLeft)) * 1_000 : 0 },
     { label: 'Cash kept', value: escaped ? cashLeft * 100 : 0 },

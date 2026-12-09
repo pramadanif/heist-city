@@ -21,7 +21,8 @@ export function Phone() {
   const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const tasks = [
     { t: 'Find the gold', d: 'Scan (Q) and pay informants (E)', ok: g.pings.length > 0 || g.intel.length > 0 },
-    { t: 'Plan a getaway to an exit', d: 'Open the map (M), pick a target, draw a route', ok: routeValid(g.target, g.route) },
+    { t: 'Open the safe', d: 'At a target\'s door press E and guess its 3-digit code', ok: g.cracked.length > 0 },
+    { t: 'Plan a getaway to an exit', d: 'Open the map (M), pick an opened target, draw a route', ok: routeValid(g.target, g.route) },
     { t: 'Pull the heist', d: 'Encrypt the plan and let the city decide', ok: g.phase !== 'explore' },
   ];
   const done = tasks.filter(t => t.ok).length;

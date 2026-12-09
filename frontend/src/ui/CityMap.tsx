@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useGame } from '../game/store';
+import { CoachInline } from './Tutorial';
 import { focus, rt } from '../game/runtime';
 import { gps } from '../game/gps';
 import { objective } from '../game/objective';
@@ -12,7 +13,8 @@ const X0 = QUAY_X - RIVER_W - 14, X1 = W + 24, Z0 = -30, Z1 = W + 30;
 
 const STEPS = [
   { t: 'Find the gold', d: 'One of the 8 targets holds it. Walk up to a target and press Q to scan, or pay informants (E) for tips.' },
-  { t: 'Plan the getaway', d: 'Pick the target you trust and draw a route to one of the 4 exits, avoiding the hidden roadblocks.' },
+  { t: 'Open the safe', d: 'At the target\'s door press E and guess its 3-digit code. Each guess tells you how close you are. Only an opened safe can be robbed.' },
+  { t: 'Plan the getaway', d: 'Pick the opened target and draw a route to one of the 4 exits, avoiding the hidden roadblocks.' },
   { t: 'Crack & escape', d: 'Your plan is encrypted and checked onchain. Right target and a clear route means you win.' },
 ];
 
@@ -102,12 +104,13 @@ export function CityMap() {
   }, [g.mapOpen]);
   if (!g.mapOpen) return null;
   const o = objective(g);
-  const stage = o?.keys === 'M' ? 1 : 0;
+  const stage = o?.keys === 'M' ? 2 : o?.title === 'Open the safe' ? 1 : 0;
   return (
     <div className="overlay map-overlay" role="dialog" aria-label="City map">
       <div className="citymap">
         <div className="map-canvas"><canvas ref={canvas} width={1100} height={1100} /></div>
         <aside className="map-side">
+          <CoachInline />
           {g.mapIntro ? (
             <div className="map-intro"><small>Welcome to the job</small><b>This is your city</b><p>Eight targets, four exits, three informants. The gold and three police roadblocks are hidden{g.mode === 'onchain' ? ', encrypted onchain' : ' (in Practice, by your browser)'}. Press <kbd>M</kbd> any time to open this map again.</p></div>
           ) : (
@@ -123,7 +126,7 @@ export function CityMap() {
           <div className="map-actions">
             <button className="btn primary" onClick={g.closeMap}>{g.mapIntro ? 'Start the job' : 'Back to the street'} <kbd>M</kbd></button>
             {!g.mapIntro && !g.tutorial && <button className="btn" onClick={g.openPlan}>Plan the heist</button>}
-            {g.tutorial && g.tutStep >= 4 && <button className="btn" onClick={g.openPlan}>Plan the heist</button>}
+            {g.tutorial && g.tutStep >= 5 && <button className="btn" onClick={g.openPlan}>Plan the heist</button>}
           </div>
         </aside>
       </div>

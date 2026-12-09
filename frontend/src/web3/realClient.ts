@@ -249,7 +249,7 @@ export class RealHeistClient implements HeistClient {
   async ping(r: number, c: number, run: StepRunner): Promise<Heat> {
     let near = false;
     await run('Scanner', this.#askSteps(
-      `Encrypting your cell (${cname(r, c)}) in the browser`,
+      `Encrypting your cell (${cname(r, c)}) and sending it to Sepolia`,
       'scan(encCell)', cname(r, c),
       async o => { const e = await this.#encrypt([r * 8 + c]); return this.game.scan(e.handles[0], e.inputProof, o); },
       async (block, receipt) => {
@@ -264,7 +264,7 @@ export class RealHeistClient implements HeistClient {
   async askInformant(kind: Intel['kind'], exit: number, run: StepRunner) {
     let answer = false;
     await run('Informant is checking', this.#askSteps(
-      'Sending your question',
+      'Sending your question to Sepolia',
       `askInformant(${kind})`, kind === 'kid' ? `exit ${EXITS[exit].name}` : 'fixed question',
       o => this.game.askInformant(KIND[kind], exit, o),
       async (block, receipt) => {
@@ -279,7 +279,7 @@ export class RealHeistClient implements HeistClient {
   async tryLock(vault: number, guess: Code, run: StepRunner): Promise<Feedback> {
     let f: Feedback = { exact: 0, near: 0 };
     await run('Trying the safe code', this.#askSteps(
-      `Encrypting your guess (${LOCK.digits} digits) in the browser`,
+      `Encrypting your guess (${LOCK.digits} digits) and sending it to Sepolia`,
       `trySafe(${VAULTS[vault].short}, encGuess)`, `${LOCK.digits} × externalEuint8`,
       async o => { const e = await this.#encrypt(guess); return this.game.trySafe(vault, e.handles[0], e.handles[1], e.handles[2], e.inputProof, o); },
       async (block, receipt) => {

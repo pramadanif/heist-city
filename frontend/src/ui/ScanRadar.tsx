@@ -26,6 +26,7 @@ export function ScanRadar() {
     addEventListener('heist:ping-start', start); addEventListener('heist:ping-result', result); addEventListener('heist:reset', reset);
     return () => { clearTimeout(hide); removeEventListener('heist:ping-start', start); removeEventListener('heist:ping-result', result); removeEventListener('heist:reset', reset); };
   }, []);
+  useEffect(() => { document.body.classList.toggle('radar-on', !!scan); }, [scan]);
   if (!scan) return null;
 
   const band = scan.result ? new Set(scanBand(scan.r, scan.c, scan.result)) : null;

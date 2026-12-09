@@ -3,6 +3,7 @@
 // The clock keeps running while you think.
 import { useEffect, useState } from 'react';
 import { useGame } from '../game/store';
+import { CoachInline } from './Tutorial';
 import { LOCK, codesLeft, type Attempt } from '../game/lock';
 import { VAULTS } from '../game/world';
 import { LockIcon } from './icons';
@@ -72,6 +73,7 @@ export function LockCracker() {
             </div>
           </div>
           <aside className="lock-side">
+            <CoachInline />
             <h3>Your guesses</h3>
             {tries.length ? (
               <ol className="lock-log">{tries.map((a, i) => <li key={i}><span className="g">{a.guess.join(' ')}</span><Pegs a={a} /></li>)}</ol>

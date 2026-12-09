@@ -9,6 +9,8 @@ export interface TutStep { title: string; text: string; keys?: string; mark?: { 
 
 const bank = cellCenter(5, 0);
 const pip = INFORMANTS.find(i => i.id === 'kid')!;
+/** The bank safe's code in the drill, handed to the player by the coach. */
+export const TUTORIAL_CODE = [2, 6, 4] as const;
 
 export const TUTORIAL: TutStep[] = [
   { title: 'Read the job', text: 'Your phone has the brief from the Boss. Read it, close the phone, then look at the city map.', keys: 'Enter',
@@ -17,7 +19,9 @@ export const TUTORIAL: TutStep[] = [
     mark: { x: bank.x - 12.5, z: bank.z - 2 }, done: () => Math.hypot(rt.px - (bank.x - 12.5), rt.pz - (bank.z - 2)) < 3.5 },
   { title: 'Scan for the gold', text: 'Use your scanner. Your position is encrypted, the distance to the gold is computed on ciphertext, and only you can read the answer.', keys: 'Q',
     done: s => s.pings.length > 0 },
-  { title: 'Ask an informant', text: 'Near means the gold is within three blocks. Now talk to Pip, choose the Bridge exit and pay him. He checks the encrypted roadblocks for you.', keys: 'E',
+  { title: 'Open the safe', text: `Near means the gold is within three blocks. You can only rob a target whose safe you open. Stand at the bank door and press E. The Boss got tonight's code: type ${TUTORIAL_CODE.join(' ')} and press Enter. On a real job you work it out: each guess tells you how many digits are right.`, keys: 'E',
+    mark: { x: bank.x - 12.5, z: bank.z }, done: s => s.cracked.includes(0) },
+  { title: 'Ask an informant', text: 'The safe is open. Now talk to Pip, choose the Bridge exit and pay him. He checks the encrypted roadblocks for you.', keys: 'E',
     mark: { x: pip.x - 1.6, z: pip.z }, done: s => s.askedInformants.includes('kid') },
   { title: 'Open the plan', text: 'The Bridge is clear. Open the map with M, then press Plan the heist.', keys: 'M',
     done: s => s.planOpen || s.target !== null },

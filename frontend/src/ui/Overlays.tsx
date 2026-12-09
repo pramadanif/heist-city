@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useGame } from '../game/store';
+import { CoachInline } from './Tutorial';
 import { informantById } from '../game/actions';
 import { cellRisk, nextCells, resolveOutcome, routeValid, vaultFeasible, MAX_ROUTE } from '../game/logic';
 import { EXITS, VAULTS, cellOf, cname, exitAt, vaultAt } from '../game/world';
@@ -61,8 +62,8 @@ export function StartScreen() {
   const items: Item[] = page === 'main' ? [
     // onchain is the game; practice is the fallback, so judges meet the encryption first
     { label: 'Play onchain', value: 'no wallet needed', action: () => { go('play'); void playOnchain('burner'); } },
+    { label: 'Tutorial', value: 'first time? start here', action: () => start({ tutorial: true }) },
     { label: 'Practice', value: 'offline', action: () => { set({ mode: 'practice', player: null }); start(); } },
-    { label: 'Tutorial', action: () => start({ tutorial: true }) },
     { label: 'How to play', action: () => go('how') },
     { label: 'Settings', action: () => go('settings') },
     { label: 'Credits', action: () => go('credits') },
@@ -108,10 +109,11 @@ export function StartScreen() {
             <h2>How to play</h2>
             <p>The gold is in one of eight targets and three police roadblocks are hidden in the streets. The city sealed both onchain, encrypted. Nobody can read them, not even the game's creator.</p>
             <p>Walk or drive around. Scan to learn whether the gold is near (within 3 blocks) or far, and pay informants for tips. Careful: the police see every scan and tip on the public chain, and seal one more roadblock each time. Only you can decrypt the answers.</p>
-            <p>Pick a target, draw your getaway route and pull the heist. The outcome is computed while still encrypted, then every secret is revealed.</p>
+            <p>Open the safe: at a target's door press E and guess its 3-digit code (digits 1 to 8). Each guess tells you how many digits are right, and you get 7 tries. Only a target whose safe you opened can be robbed.</p>
+            <p>Open the map, pick that target, draw your getaway route to an exit and pull the heist. The outcome is computed while still encrypted, then every secret is revealed.</p>
             <dl className="title-keys">
               <dt>W A S D</dt><dd>Move</dd><dt>Shift</dt><dd>Run</dd><dt>F</dt><dd>Car</dd>
-              <dt>Q</dt><dd>Scan</dd><dt>E</dt><dd>Talk</dd><dt>M</dt><dd>City map and heist planner</dd>
+              <dt>Q</dt><dd>Scan</dd><dt>E</dt><dd>Talk, open a safe</dd><dt>M</dt><dd>City map and heist planner</dd>
             </dl>
           </div>
         )}
@@ -202,6 +204,7 @@ export function InformantDialog() {
       <div className="sheet npc" role="dialog" aria-labelledby="npc-name">
         <header><h2>Informant</h2><button className="xbtn" onClick={close}>Leave · Esc</button></header>
         <div className="npc-body">
+          <CoachInline />
           <div className="npc-head">
             <div className="avatar" style={{ background: inf.color }}>{inf.initial}</div>
             <div><h3 id="npc-name">{inf.name}</h3><p>{inf.role}</p></div>
@@ -274,7 +277,7 @@ export function PlanBoard() {
               {Array.from({ length: 64 }, (_, i) => {
                 const { r, c } = cellOf(i); const vi = vaultAt(r, c), ei = exitAt(r, c);
                 const cls = ['cell', cellRisk(r, c, intel)];
-                if (g.tutorial && ((g.tutStep === 5 && i === 5 * 8) || (g.tutStep === 6 && i === 4 * 8))) cls.push('tut');
+                if (g.tutorial && ((g.tutStep === 6 && i === 5 * 8) || (g.tutStep === 7 && i === 4 * 8))) cls.push('tut');
                 if (vi >= 0) { cls.push('vault'); if (!feasible[vi]) cls.push('ruled'); if (target === vi) cls.push('target'); cls.push(g.cracked.includes(vi) ? 'opened' : g.lockedOut.includes(vi) ? 'sealedv' : 'shut'); }
                 if (ei >= 0) cls.push('exit');
                 const ri = route.indexOf(i); if (ri >= 0) cls.push('route');
@@ -297,10 +300,11 @@ export function PlanBoard() {
             </div>
           </div>
           <div className="plan-side">
+            <CoachInline />
             <section>
               <h3><span className="n">1</span>Pick the target</h3>
               <p>{pings.length || intel.length ? `Worked out in your browser from your decrypted tips. ${left} of 8 targets still fit:` : 'No tips yet, so all 8 targets are possible. Scan or ask an informant to narrow it down.'}</p>
-              <div className="chips">{VAULTS.map((v, i) => <span key={v.short} className={`chip ${feasible[i] ? 'ok' : 'no'} ${g.cracked.includes(i) ? 'opened' : ''}`}>{g.cracked.includes(i) ? '🔓 ' : ''}{v.short}</span>)}</div>
+              <div className="chips">{VAULTS.map((v, i) => <button key={v.short} className={`chip ${feasible[i] ? 'ok' : 'no'} ${g.cracked.includes(i) ? 'opened' : ''} ${target === i ? 'picked' : ''}`} onClick={() => click(v.r * 8 + v.c)}>{g.cracked.includes(i) ? '🔓 ' : ''}{v.short}</button>)}</div>
               <p className="plan-warn">{g.cracked.length ? `Safes open: ${g.cracked.map(i => VAULTS[i].short).join(', ')}. Only these can be hit.` : 'No safe open yet. Walk to a target\'s door and press E to guess its code.'}</p>
             </section>
             <section>
@@ -308,7 +312,7 @@ export function PlanBoard() {
               <p>Click a glowing cell next to the target, then step cell by cell to any exit. Up to {MAX_ROUTE} cells. Click the last cell again to undo it.</p>
               <p className="plan-warn">The police have sealed <b>{g.roadblocks}</b> roadblocks somewhere on this grid. Steer around the streets your tips marked risky: one wrong cell and you are caught.</p>
               <p className="mono routeinfo">
-                {target === null ? 'Choose a target on the board first.'
+                {target === null ? (g.cracked.length ? 'Choose an opened target on the board first.' : 'Open a safe first: walk to a target\'s door and press E.')
                   : !L ? `Start next to ${VAULTS[target].short} (${cname(VAULTS[target].r, VAULTS[target].c)}).`
                   : `${route.map(i => cname(cellOf(i).r, cellOf(i).c)).join(' → ')}  (${L}/${MAX_ROUTE})${lastExit ? `  ✓ out by the ${lastExit.name}` : ''}`}
               </p>
@@ -343,6 +347,24 @@ function CountUp({ to, ms = 1400 }: { to: number; ms?: number }) {
     return () => cancelAnimationFrame(raf);
   }, [to, ms]);
   return <>€{v.toLocaleString('en-US')}</>;
+}
+
+/** The clock ran out before any safe was open: no heist to pull, so the night ends here, with a way back in. */
+export function TimeUp() {
+  const g = useGame();
+  if (!g.timeUp || g.phase !== 'explore') return null;
+  return (
+    <div className="overlay">
+      <div className="sheet timeup" role="dialog" aria-labelledby="timeup-title">
+        <header><h2 id="timeup-title">Time's up</h2></header>
+        <div className="timeup-body">
+          <p>The police closed the quarter before you opened a safe. No safe, no heist: you walk away empty-handed.</p>
+          <p className="timeup-tip">Next time: scan to narrow the targets, then walk to the right target's door, press <kbd>E</kbd> and crack its 3-digit code. Only a target whose safe you opened can be hit.</p>
+          <div className="row"><button className="btn primary big" onClick={() => g.playAgain()}>Play again</button></div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function ResultPanel() {
@@ -395,7 +417,7 @@ export function ResultPanel() {
           <ul className="res-goals">
             <li className={rv.outcome !== 'busted' ? 'ok' : ''}>Get out without being caught</li>
             <li className={rv.outcome === 'escape' ? 'ok' : ''}>Take the target that holds the gold</li>
-            <li className={rv.outcome === 'escape' && g.timeAtCommit >= FAST_LEFT ? 'ok' : ''}>Do it inside three minutes</li>
+            <li className={rv.outcome === 'escape' && g.timeAtCommit >= FAST_LEFT ? 'ok' : ''}>Commit with 2:00 or more on the clock</li>
           </ul>
         </div>
         <div className="res-stats">

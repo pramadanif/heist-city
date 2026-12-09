@@ -53,9 +53,9 @@ export class MockHeistClient implements HeistClient {
   #gold = 0;
   #roadblocks: number[] = [];
   /** The tutorial passes known secrets so the walkthrough always ends in a clean getaway. */
-  constructor(private readonly fixed?: { gold: number; roadblocks: number[] }) {
-    // the tutorial starts with the gold's safe already open (see store.startSolo)
-    if (fixed) this.#opened.add(fixed.gold);
+  constructor(private readonly fixed?: { gold: number; code: Code; roadblocks: number[] }) {
+    // the tutorial's gold safe has a code the coach hands the player (see game/tutorial.ts)
+    if (fixed) this.#codes.set(fixed.gold, fixed.code);
   }
 
   #tx(fn: string, note: string) { const hash = hex(32); this.txs.push({ fn, hash, note }); return hash; }
@@ -120,7 +120,7 @@ export class MockHeistClient implements HeistClient {
     while (this.#roadblocks.length < MockHeistClient.START_ROADBLOCKS) this.#roadblocks.push(rand64());
     const h = this.#tx('startSolo()', 'randEuint8(8) gold target, 3 × randEuint8(64) roadblocks');
     await run('Sealing the city', [
-      { l: 'startSolo() confirmed on Sepolia', d: short(h) },
+      { l: 'startSolo() run in your browser (Practice)', d: short(h) },
       { l: 'randEuint8(8) picks the gold target', d: 'handle ' + short(this.handles.gold) },
       { l: '3 × randEuint8(64) place the roadblocks', d: 'unbiased, because 8 and 64 are powers of 2' },
       { l: 'ACL: nobody can decrypt these yet', d: 'not you, not the deployer' },

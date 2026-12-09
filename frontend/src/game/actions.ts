@@ -23,6 +23,7 @@ export function doAction(code: string) {
   if (g.phase === 'reveal') { if (code === 'Enter' || code === 'Escape' || code === 'Space') g.skipReveal(); return; }
   // on the result screen, R (or Enter) plays again
   if (g.resultOpen) { if (code === 'KeyR' || code === 'Enter') g.playAgain(); return; }
+  if (g.timeUp) { if (code === 'KeyR' || code === 'Enter') g.playAgain(); return; }
   if (g.lockOpen !== null) { if (code === 'Escape') g.set({ lockOpen: null }); return; } // the lock panel takes its own keys
   if (g.casebookOpen) { if (code === 'KeyC' || code === 'Escape' || code === 'Enter') g.set({ casebookOpen: false }); return; }
   if (code === 'Escape') { g.closeOverlays(); return; }

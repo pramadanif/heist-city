@@ -24,7 +24,7 @@ export function ObjectiveBanner() {
     return () => cancelAnimationFrame(raf);
   }, []);
   const o = objective(g);
-  if (!o || g.tutorial || g.stepper || g.phoneOpen || g.planOpen || g.mapOpen || g.dialog || g.lockOpen !== null || g.casebookOpen || g.camMode !== 'follow') return null;
+  if (!o || g.tutorial || g.timeUp || g.stepper || g.phoneOpen || g.planOpen || g.mapOpen || g.dialog || g.lockOpen !== null || g.casebookOpen || g.camMode !== 'follow') return null;
   const stage = o.keys === 'M' ? 2 : o.title === 'Open the safe' ? 1 : 0;
   return (
     <div className="objective" role="status" aria-live="polite" key={o.title}>

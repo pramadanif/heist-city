@@ -21,6 +21,16 @@ function nearest<T extends Point>(list: T[]): T | undefined {
   return list.reduce<T | undefined>((best, p) => (!best || Math.hypot(p.x - f.x, p.z - f.z) < Math.hypot(best.x - f.x, best.z - f.z) ? p : best), undefined);
 }
 
+/** The guide keeps pointing at the place it chose while that place still makes sense, instead of switching to
+ *  whatever is nearest as the player walks past other buildings. */
+let held: string | null = null;
+function steady<T extends Point & { name: string }>(list: T[]): T | undefined {
+  const kept = list.find(p => p.name === held);
+  const pick = kept ?? nearest(list);
+  held = pick?.name ?? null;
+  return pick;
+}
+
 export function objective(s: State): Objective | null {
   if (s.tutorial) {
     const st = TUTORIAL[s.tutStep];
@@ -38,18 +48,19 @@ export function objective(s: State): Objective | null {
   const pinged = new Set(s.pings.map(p => `${p.r}-${p.c}`));
   const near = s.pings.some(p => p.result === 'NEAR');
   if (s.pings.length === 0 || (!near && s.pings.length < 3)) {
-    const v = nearest(VAULTS.filter(v => !pinged.has(`${v.r}-${v.c}`)).map(v => ({ ...vaultDoor(v), name: v.name })));
+    // only targets the clues still allow: a ruled-out building is never worth the walk
+    const v = steady(left.filter(v => !pinged.has(`${v.r}-${v.c}`)).map(v => ({ ...vaultDoor(v), name: v.name })));
     return s.pings.length === 0
       ? { title: 'Find the gold', hint: 'Follow the gold line to a target and scan it. Only you can read what the scanner says.', keys: 'Q', target: v, place: v?.name }
       : { title: 'Keep scanning', hint: 'Far so far. Near means the gold is within three blocks. Scan somewhere else, but every scan brings another roadblock.', keys: 'Q', target: v, place: v?.name };
   }
   if (s.intel.length === 0) {
-    const i = nearest(INFORMANTS.filter(i => !s.askedInformants.includes(i.id)).map(i => ({ x: i.x, z: i.z, name: i.name })));
+    const i = steady(INFORMANTS.filter(i => !s.askedInformants.includes(i.id)).map(i => ({ x: i.x, z: i.z, name: i.name })));
     if (i) return { title: 'Buy a tip', hint: 'Talk to an informant. They check the encrypted roadblocks and the gold for you.', keys: 'E', target: i, place: i.name };
   }
   // no lock open yet: the best suspect's door is the next stop
   if (!s.cracked.length) {
-    const v = nearest(left.filter(x => !s.lockedOut.includes(VAULTS.indexOf(x))).map(x => ({ ...vaultDoor(x), name: x.name, v: x })));
+    const v = steady(left.filter(x => !s.lockedOut.includes(VAULTS.indexOf(x))).map(x => ({ ...vaultDoor(x), name: x.name, v: x })));
     if (v) return crack(v.v, `${left.length} targets still fit. Pick the one you trust.`);
   }
   return { title: 'Plan the getaway', hint: 'Open the map, press Plan the heist, pick a target whose safe you opened and draw a route to an exit.', keys: 'M' };

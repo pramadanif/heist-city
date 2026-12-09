@@ -9,6 +9,8 @@ export function TutorialCoach() {
   const step = useGame(s => s.tutStep);
   const phase = useGame(s => s.phase);
   const cutscene = useGame(s => (s.camMode === 'heist' || s.camMode === 'chase'));
+  // an open panel shows the step itself (CoachInline), so the card never covers what it points at
+  const panel = useGame(s => s.planOpen || s.mapOpen || s.lockOpen !== null || s.dialog !== null || s.casebookOpen);
   useEffect(() => {
     if (!tutorial) return;
     let raf = 0;
@@ -20,7 +22,7 @@ export function TutorialCoach() {
     tick();
     return () => cancelAnimationFrame(raf);
   }, [tutorial]);
-  if (!tutorial || phase === 'start' || cutscene) return null;
+  if (!tutorial || phase === 'start' || cutscene || panel) return null;
   const cur = TUTORIAL[step];
   if (!cur) return (
     <div className="coach done">
@@ -35,6 +37,20 @@ export function TutorialCoach() {
       <b>{cur.title}</b>
       <p>{cur.text}</p>
       {cur.keys && <span className="coach-key">{cur.keys}</span>}
+    </div>
+  );
+}
+
+/** The current training step, inside an open panel. */
+export function CoachInline() {
+  const tutorial = useGame(s => s.tutorial);
+  const step = useGame(s => s.tutStep);
+  const cur = TUTORIAL[step];
+  if (!tutorial || !cur) return null;
+  return (
+    <div className="coach-inline" key={step}>
+      <small>Training · step {step + 1} of {TUTORIAL.length} · {cur.title}</small>
+      <p>{cur.text}</p>
     </div>
   );
 }

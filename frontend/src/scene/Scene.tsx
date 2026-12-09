@@ -137,7 +137,7 @@ export function Scene() {
       frameloop="never"
       camera={{ fov: 55, near: 0.1, far: 3000, position: [-20, 8, 220] }}
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
-      onCreated={({ gl, scene }) => { gl.toneMapping = THREE.NoToneMapping; gl.debug.checkShaderErrors = false; initAssetLoaders(gl); if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __rt: rt, __game: useGame, __THREE: THREE }); }}
+      onCreated={({ gl, scene, camera }) => { gl.toneMapping = THREE.NoToneMapping; gl.debug.checkShaderErrors = false; initAssetLoaders(gl); if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __scene: scene, __cam: camera, __rt: rt, __game: useGame, __THREE: THREE }); }}
     >
       <FrameCap />
       <PerformanceMonitor bounds={() => [50, 58]} flipflops={4} onDecline={() => { if (!offline.on) setScale(k => Math.max(0.6, k - 0.15)); }} onIncline={() => setScale(k => Math.min(1, k + 0.1))} />

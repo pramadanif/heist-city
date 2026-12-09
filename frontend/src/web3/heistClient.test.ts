@@ -26,9 +26,10 @@ describe('police reinforcements', () => {
     expect(c.handles.roadblocks).toHaveLength(MockHeistClient.MAX_ROADBLOCKS);
   });
   it('the tutorial keeps its fixed, beatable layout', async () => {
-    const c = new MockHeistClient({ gold: 0, roadblocks: [idx(1, 6), idx(6, 6), idx(0, 3)] });
+    const c = new MockHeistClient({ gold: 0, code: [2, 6, 4], roadblocks: [idx(1, 6), idx(6, 6), idx(0, 3)] });
     await c.startSolo(run);
     await c.ping(5, 0, run); await c.askInformant('kid', 3, run); await c.spotted(run);
+    expect((await c.tryLock(0, [2, 6, 4], run)).exact).toBe(3);
     expect(c.handles.roadblocks).toHaveLength(3);
     expect((await c.commitAndResolve(0, [idx(4, 0)], run)).outcome).toBe('escape');
   });

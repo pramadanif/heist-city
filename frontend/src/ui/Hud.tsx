@@ -36,9 +36,11 @@ function Clock() {
       raf = requestAnimationFrame(tick);
       const t = Math.ceil(rt.timeLeft), s = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
       if (s !== last && ref.current) { ref.current.textContent = s; ref.current.classList.toggle('low', t <= 30); last = s; }
-      if (t === 0 && useGame.getState().phase === 'explore' && !useGame.getState().planOpen) {
-        useGame.getState().showToast('Time is up. Commit your plan now.');
-        useGame.getState().openPlan();
+      const g = useGame.getState();
+      if (t === 0 && g.phase === 'explore' && !g.planOpen && !g.timeUp && !g.tutorial) {
+        // with an open safe there is still a heist to pull; without one the night is over
+        if (g.cracked.length) { g.showToast('Time is up. Commit your plan now.'); g.openPlan(); }
+        else g.set({ timeUp: true, lockOpen: null, casebookOpen: false, mapOpen: false, dialog: null, phoneOpen: false });
       }
     };
     tick();

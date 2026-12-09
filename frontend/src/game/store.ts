@@ -7,6 +7,7 @@ import { INFORMANT_NAMES, possibleVaults } from './clues';
 import { LOCK, type Attempt, type Code } from './lock';
 import { resetRuntime, rt } from './runtime';
 import { idx } from './world';
+import { TUTORIAL_CODE } from './tutorial';
 import { sfx } from './sfx';
 
 export type Phase = 'start' | 'explore' | 'resolving' | 'reveal' | 'done';
@@ -61,6 +62,8 @@ interface GameState {
   lockOpen: number | null;
   /** the casebook (C): every target with why it is still possible or ruled out, and every clue */
   casebookOpen: boolean;
+  /** the clock ran out before any safe was open: the round ends empty-handed */
+  timeUp: boolean;
   lastClue: ClueNews | null;
   /** seconds left on the clock when the plan was committed (scored at the end) */
   timeAtCommit: number;
@@ -208,7 +211,7 @@ export const useGame = create<GameState>((set, get) => {
     cash: 1500, heat: 0, roadblocks: 3, startedAt: 0,
     pings: [], intel: [], log: [], askedInformants: [],
     target: null, route: [], sealed: false,
-    stepper: null, jobs: [], scanning: false, toast: null, prompt: null, planOpen: false, mapOpen: false, mapIntro: false, dialog: null, casebookOpen: false, lastClue: null, timeAtCommit: 0,
+    stepper: null, jobs: [], scanning: false, toast: null, prompt: null, planOpen: false, mapOpen: false, mapIntro: false, dialog: null, casebookOpen: false, timeUp: false, lastClue: null, timeAtCommit: 0,
     cracked: [], lockTries: {}, lockedOut: [], lockOpen: null,
     revealed: null, resultOpen: false, muted: false, busy: false, quality: savedQuality, ready: false, phoneOpen: false, tutorial: false, tutStep: 0,
     openPhone: () => { const s = get(); if (s.phase === 'explore' && !s.planOpen && !s.dialog && s.camMode === 'follow') set({ phoneOpen: true, camMode: 'phone' }); },
@@ -235,15 +238,14 @@ export const useGame = create<GameState>((set, get) => {
       const { mode, player } = get();
       const client: HeistClient = !opts.tutorial && mode === 'onchain' && player
         ? new RealHeistClient(player.signer, player.address, player.fuel)
-        : new MockHeistClient(opts.tutorial ? { gold: 0, roadblocks: [idx(1, 6), idx(6, 6), idx(0, 3)] } : undefined);
+        : new MockHeistClient(opts.tutorial ? { gold: 0, code: [...TUTORIAL_CODE], roadblocks: [idx(1, 6), idx(6, 6), idx(0, 3)] } : undefined);
       const brief = !opts.tutorial && !prologueSeen;
       prologueSeen = prologueSeen || brief;
       set({
         client, phase: 'explore', camMode: brief ? 'prologue' : 'switch', cash: 1500, heat: 0, roadblocks: 3, startedAt: performance.now(),
         pings: [], intel: [], log: [], askedInformants: [], target: null, route: [], sealed: false,
-        revealed: null, resultOpen: false, planOpen: false, mapOpen: false, mapIntro: false, dialog: null, phoneOpen: false, casebookOpen: false, lastClue: null, timeAtCommit: 0,
-        // the tutorial's bank lock is already open, so the walkthrough stays short
-        cracked: opts.tutorial ? [0] : [], lockTries: {}, lockedOut: [], lockOpen: null,
+        revealed: null, resultOpen: false, planOpen: false, mapOpen: false, mapIntro: false, dialog: null, phoneOpen: false, casebookOpen: false, timeUp: false, lastClue: null, timeAtCommit: 0,
+        cracked: [], lockTries: {}, lockedOut: [], lockOpen: null,
         tutorial: !!opts.tutorial, tutStep: 0,
       });
       if (brief) return; // the city is sealed when the briefing ends
@@ -260,6 +262,8 @@ export const useGame = create<GameState>((set, get) => {
     ping: async (r, c) => {
       const s = get();
       if (s.phase !== 'explore' || s.pings.length >= 3 || s.scanning || !s.sealed) return;
+      // the same block gives the same answer, so don't spend a scan (and a roadblock) on it
+      if (s.pings.some(p => p.r === r && p.c === c)) { get().showToast('You already scanned this block. Move to another one first.'); return; }
       set({ scanning: true, heat: s.heat + 1 });
       sfx.ping();
       window.dispatchEvent(new CustomEvent('heist:ping-start', { detail: { r, c } }));
@@ -270,8 +274,7 @@ export const useGame = create<GameState>((set, get) => {
       const after = countPossible(get().pings, get().intel);
       set({ lastClue: { kind: 'scan', title: `Scan ${get().pings.length}: ${result}`, ruledOut: before - after, left: after, risky: 0, clear: 0, at: performance.now() } });
       window.dispatchEvent(new CustomEvent('heist:ping-result', { detail: result }));
-      const msg = { NEAR: 'Near. The gold is within 3 blocks.', FAR: 'Far. The gold is 4 or more blocks away.' }[result];
-      get().showToast(msg);
+      // no toast: the radar card already says near or far and what it ruled out
       await addLog(`Scan #${get().pings.length}`, result, result);
     },
 
@@ -359,7 +362,7 @@ export const useGame = create<GameState>((set, get) => {
     playAgain: () => {
       resetRuntime();
       window.dispatchEvent(new Event('heist:reset'));
-      set({ resultOpen: false });
+      set({ resultOpen: false, timeUp: false });
       get().startSolo();  // a replay after the tutorial is a real round
     },
   };

@@ -8,7 +8,7 @@ import { PrologueOverlay } from './ui/PrologueOverlay';
 import { TutorialCoach } from './ui/Tutorial';
 import { Scene } from './scene/Scene';
 import { Hud, Stepper } from './ui/Hud';
-import { InformantDialog, PlanBoard, ResultPanel, StartScreen } from './ui/Overlays';
+import { InformantDialog, PlanBoard, ResultPanel, StartScreen, TimeUp } from './ui/Overlays';
 
 export default function App() {
   return (
@@ -21,6 +21,7 @@ export default function App() {
       <InformantDialog />
       <ResultPanel />
       <Casebook />
+      <TimeUp />
       <LockCracker />
       <SkipReveal />
       <Phone />

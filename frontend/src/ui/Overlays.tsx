@@ -13,7 +13,8 @@ import { LockIcon } from './icons';
 import { FAST_LEFT, bestScore, recordScore, scoreRound } from '../game/clues';
 
 type Page = 'main' | 'play' | 'settings' | 'credits';
-interface Item { label: string; action?: () => void; locked?: boolean; value?: string }
+/** `value` always shows (a setting); `hint` only on the selected item, so the menu stays clean. */
+interface Item { label: string; action?: () => void; locked?: boolean; value?: string; hint?: string }
 
 export function StartScreen() {
   const phase = useGame(s => s.phase);
@@ -61,10 +62,10 @@ export function StartScreen() {
   const go = (p: Page) => { setPage(p); setSel(0); sfx.step(); };
   const items: Item[] = page === 'main' ? [
     // onchain is the game; practice is the fallback, so judges meet the encryption first
-    { label: 'Play onchain', value: 'no wallet needed', action: () => { go('play'); void playOnchain('burner'); } },
-    { label: 'Tutorial', value: 'first time? start here', action: () => start({ tutorial: true }) },
-    { label: 'Practice', value: 'offline', action: () => { set({ mode: 'practice', player: null }); start(); } },
-    { label: 'How to play', value: '6 short animated steps', action: () => set({ howOpen: true }) },
+    { label: 'Play onchain', hint: 'no wallet needed', action: () => { go('play'); void playOnchain('burner'); } },
+    { label: 'Tutorial', hint: 'first time? start here', action: () => start({ tutorial: true }) },
+    { label: 'Practice', hint: 'offline', action: () => { set({ mode: 'practice', player: null }); start(); } },
+    { label: 'How to play', action: () => set({ howOpen: true }) },
     { label: 'Settings', action: () => go('settings') },
     { label: 'Credits', action: () => go('credits') },
   ] : page === 'play' ? [
@@ -132,7 +133,7 @@ export function StartScreen() {
                 onMouseEnter={() => { if (i !== sel) setSel(i); }}
                 onClick={() => { if (!it.locked) it.action?.(); }} aria-disabled={it.locked}>
                 <span>{it.label}</span>
-                {it.value && <em>{it.value}</em>}
+                {(it.value ?? (i === sel ? it.hint : undefined)) && <em>{it.value ?? it.hint}</em>}
                 {it.locked && <LockIcon />}
               </button>
             </li>

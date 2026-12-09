@@ -188,3 +188,48 @@ task("heist:night-shift", "Resolve and finalize heists left half done")
     }
     console.log("night shift done");
   });
+
+/**
+ * Verify a deployment on Etherscan with the exact compiler input hardhat-deploy recorded at deploy time. The FHEVM
+ * plugin adjusts ZamaConfig.sol for the target network while deploying, so a fresh compile does not match the
+ * deployed bytecode and `hardhat verify` fails; the recorded input does match.
+ *
+ *   npx hardhat --network sepolia heist:etherscan --name HeistCity
+ */
+task("heist:etherscan", "Verify a deployment on Etherscan with its recorded compiler input")
+  .addParam("name", "HeistCity or HeistGold")
+  .setAction(async function (args: TaskArguments, hre) {
+    const fs = await import("fs");
+    const path = await import("path");
+    const d = await hre.deployments.get(args.name);
+    const dir = path.join(hre.config.paths.root, "deployments", hre.network.name, "solcInputs");
+    const input = JSON.parse(fs.readFileSync(path.join(dir, `${d.solcInputHash}.json`), "utf8"));
+    const source = Object.keys(input.sources).find((s) => s.endsWith(`/${args.name}.sol`))!;
+    const ctor = new hre.ethers.Interface(d.abi).encodeDeploy(d.args ?? []).slice(2);
+    const key = hre.config.etherscan.apiKey as string;
+    const url = `https://api.etherscan.io/v2/api?chainid=${hre.network.config.chainId}`;
+    const body = new URLSearchParams({
+      apikey: key,
+      module: "contract",
+      action: "verifysourcecode",
+      contractaddress: d.address,
+      sourceCode: JSON.stringify(input),
+      codeformat: "solidity-standard-json-input",
+      contractname: `${source}:${args.name}`,
+      compilerversion: `v${hre.config.solidity.compilers[0].version}+commit.40a35a09`,
+      constructorArguements: ctor,
+    });
+    const sent = (await (await fetch(url, { method: "POST", body })).json()) as { status: string; result: string };
+    console.log(`${args.name} ${d.address}: ${sent.result}`);
+    if (sent.status !== "1") return;
+    for (let i = 0; i < 100; i++) {
+      await new Promise((r) => setTimeout(r, 6000));
+      const check = `${url}&module=contract&action=checkverifystatus&guid=${sent.result}&apikey=${key}`;
+      const s = (await (await fetch(check)).json()) as { result: string };
+      if (!/Pending/i.test(s.result)) {
+        console.log(`  ${s.result}`);
+        return;
+      }
+    }
+    console.log("  still pending in Etherscan's queue; check the contract page later");
+  });

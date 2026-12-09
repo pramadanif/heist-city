@@ -3,6 +3,7 @@
 > This project is not audited, endorsed or operated by Zama. Use at your own risk.
 
 ![network](https://img.shields.io/badge/Sepolia-deployed-informational)
+![contracts](https://img.shields.io/badge/contracts-verified%20on%20Etherscan-informational)
 ![contract tests](https://img.shields.io/badge/contract%20tests-69%20passing-informational)
 ![coverage](https://img.shields.io/badge/line%20coverage-100%25-informational)
 [![CI](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml/badge.svg)](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml)
@@ -14,10 +15,10 @@ code and your getaway are encrypted onchain with the Zama Protocol, and the city
 got away.
 
 - **Play:** _live link added with the deployment_ · **Pitch video:** _added on submit day_
-- **Contracts on Sepolia:** `HeistCity`
-  [`0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5`](https://sepolia.etherscan.io/address/0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5),
+- **Contracts on Sepolia, verified:** `HeistCity`
+  [`0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5`](https://sepolia.etherscan.io/address/0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5#code),
   `HeistGold` (ERC-7984)
-  [`0x7d5cB1fc5bDD3Afa636d07A3D89d0f86e261B7fB`](https://sepolia.etherscan.io/address/0x7d5cB1fc5bDD3Afa636d07A3D89d0f86e261B7fB)
+  [`0x7d5cB1fc5bDD3Afa636d07A3D89d0f86e261B7fB`](https://sepolia.etherscan.io/address/0x7d5cB1fc5bDD3Afa636d07A3D89d0f86e261B7fB#code)
 - **Judging in a hurry?** [docs/EVALUATION.md](docs/EVALUATION.md) maps every criterion to code, a test and a
   transaction; [docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md) lists every secret and every leak;
   [docs/VERIFICATION.md](docs/VERIFICATION.md) shows how to recompute any finished heist yourself.
@@ -258,6 +259,10 @@ Things that cost us time, in case they help the next builder:
   a simulation that reverts before anything is sent.
 - **ethers' `NonceManager` with parallel FHE transactions.** It takes the nonce before the simulation, so a refused
   simulation burns one. We send one transaction at a time with our own nonce and let the waits overlap instead.
+- **Verifying an FHEVM contract on Etherscan.** The FHEVM Hardhat plugin adjusts `ZamaConfig.sol` for the target
+  network while deploying, so a fresh compile no longer matches the deployed bytecode and `hardhat verify` fails with
+  "bytecode does NOT match". Verifying with the compiler input hardhat-deploy recorded at deploy time
+  (`deployments/sepolia/solcInputs/`) works: `npx hardhat --network sepolia heist:etherscan --name HeistCity`.
 - **The testnet relayer** sometimes answers 503 for minutes; user decryption also fails until the ACL grant reaches
   the gateway. A retry with backoff and a visible "the network is busy" line kept the game honest about it.
 

@@ -3,7 +3,7 @@
 Every requirement of the submission and every judging criterion, with where it lives in the code, the test that pins
 it, a Sepolia transaction that shows it happening, and whether it is fully met or met with a limit. Test names are in
 `contracts/test/HeistCity.ts` unless noted; the transactions are one real heist on the current deployment
-(HeistCity `0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5`, HeistGold `0x7d5cB1fc5bDD3Afa636d07A3D89d0f86e261B7fB`).
+(HeistCity [`0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5`](https://sepolia.etherscan.io/address/0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5#code), HeistGold [`0x7d5cB1fc5bDD3Afa636d07A3D89d0f86e261B7fB`](https://sepolia.etherscan.io/address/0x7d5cB1fc5bDD3Afa636d07A3D89d0f86e261B7fB#code), both verified on Etherscan).
 
 ## The submission's requirements
 

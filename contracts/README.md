@@ -39,6 +39,7 @@ npx hardhat deploy --network sepolia
 npx hardhat --network sepolia heist:state --player 0x...
 npx hardhat --network sepolia heist:verify --player 0x...   # recompute a finished round from its revealed secrets
 npx hardhat --network sepolia heist:export                  # copy addresses and ABIs into the frontend
+npx hardhat --network sepolia heist:etherscan --name HeistCity   # verify with the compiler input recorded at deploy
 ```
 
 ## Budget

@@ -164,7 +164,7 @@ export function Hud() {
       <div className="hud-bl">
         <div className="radar-row"><Minimap /><MapKey /></div>
         <div className="intel-line"><LockIcon /> Intel: {tips} encrypted tip{tips === 1 ? '' : 's'}</div>
-        <div className="hud-hints"><span><kbd>Q</kbd> scan</span><span><kbd>E</kbd> talk</span><span><kbd>F</kbd> car</span><span><kbd>C</kbd> casebook</span><span><kbd>M</kbd> map</span><span><kbd>P</kbd> phone</span><span><kbd>Click</kbd> look</span></div>
+        <div className="hud-hints"><span><kbd>Q</kbd> scan</span><span><kbd>E</kbd> talk</span><span><kbd>F</kbd> car</span><span><kbd>C</kbd> casebook</span><span><kbd>M</kbd> map</span><span><kbd>P</kbd> phone</span><span><kbd>H</kbd> guide</span><span><kbd>Click</kbd> look</span></div>
       </div>
 
       <aside className="intel panel">

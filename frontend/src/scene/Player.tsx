@@ -60,7 +60,7 @@ export function Player() {
       rt.camPitch = Math.max(0.04, Math.min(0.95, rt.camPitch + dy * 0.0024));
       rt.lastDrag = performance.now() / 1000;
     };
-    const canLook = () => { const g = useGame.getState(); return g.phase === 'explore' && g.camMode === 'follow' && !g.planOpen && !g.mapOpen && !g.dialog && g.lockOpen === null && !g.casebookOpen; };
+    const canLook = () => { const g = useGame.getState(); return g.phase === 'explore' && g.camMode === 'follow' && !g.planOpen && !g.mapOpen && !g.dialog && g.lockOpen === null && !g.casebookOpen && !g.howOpen; };
     const down = (e: PointerEvent) => {
       if (e.pointerType === 'mouse') {
         if (e.button === 0 && canLook() && document.pointerLockElement !== el) el.requestPointerLock?.();
@@ -76,7 +76,7 @@ export function Player() {
     };
     const up = () => { drag = null; };
     // release the cursor whenever a menu opens
-    const unsub = useGame.subscribe(s => { if (!(s.phase === 'explore' && s.camMode === 'follow' && !s.planOpen && !s.mapOpen && !s.dialog && s.lockOpen === null && !s.casebookOpen) && document.pointerLockElement === el) document.exitPointerLock(); });
+    const unsub = useGame.subscribe(s => { if (!(s.phase === 'explore' && s.camMode === 'follow' && !s.planOpen && !s.mapOpen && !s.dialog && s.lockOpen === null && !s.casebookOpen && !s.howOpen) && document.pointerLockElement === el) document.exitPointerLock(); });
     const wheel = (e: WheelEvent) => { rt.camDist = Math.max(3.5, Math.min(14, rt.camDist + e.deltaY * 0.006)); };
     el.addEventListener('pointerdown', down); addEventListener('pointermove', move); addEventListener('pointerup', up);
     el.addEventListener('wheel', wheel, { passive: true });
@@ -86,7 +86,7 @@ export function Player() {
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     const g = useGame.getState();
-    const active = g.phase === 'explore' && !g.planOpen && !g.mapOpen && !g.dialog && g.lockOpen === null && !g.casebookOpen && g.camMode === 'follow';
+    const active = g.phase === 'explore' && !g.planOpen && !g.mapOpen && !g.dialog && g.lockOpen === null && !g.casebookOpen && !g.howOpen && g.camMode === 'follow';
     const { x: ax, y: ay } = active ? axis() : { x: 0, y: 0 };
 
     if (rt.mode === 'walk') {
@@ -179,7 +179,7 @@ export function Player() {
         : near.car ? 'F|Get in the car'
         : rt.mode === 'drive' && Math.abs(rt.cv) < 4 ? 'F|Get out' : null;
       if (prompt !== g.prompt) g.set({ prompt });
-      if (!g.tutorial && !g.phoneOpen && !g.mapOpen && !g.planOpen && !g.casebookOpen && !g.timeUp && g.camMode === 'follow' && rt.chainBusy === 0) rt.timeLeft = Math.max(0, rt.timeLeft - dt);
+      if (!g.tutorial && !g.phoneOpen && !g.mapOpen && !g.planOpen && !g.casebookOpen && !g.timeUp && !g.howOpen && g.camMode === 'follow' && rt.chainBusy === 0) rt.timeLeft = Math.max(0, rt.timeLeft - dt);
     } else if (g.prompt) g.set({ prompt: null });
 
     // camera

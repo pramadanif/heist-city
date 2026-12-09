@@ -12,7 +12,7 @@ import { sfx } from '../game/sfx';
 import { LockIcon } from './icons';
 import { FAST_LEFT, bestScore, recordScore, scoreRound } from '../game/clues';
 
-type Page = 'main' | 'play' | 'how' | 'settings' | 'credits';
+type Page = 'main' | 'play' | 'settings' | 'credits';
 interface Item { label: string; action?: () => void; locked?: boolean; value?: string }
 
 export function StartScreen() {
@@ -64,7 +64,7 @@ export function StartScreen() {
     { label: 'Play onchain', value: 'no wallet needed', action: () => { go('play'); void playOnchain('burner'); } },
     { label: 'Tutorial', value: 'first time? start here', action: () => start({ tutorial: true }) },
     { label: 'Practice', value: 'offline', action: () => { set({ mode: 'practice', player: null }); start(); } },
-    { label: 'How to play', action: () => go('how') },
+    { label: 'How to play', value: '6 short animated steps', action: () => set({ howOpen: true }) },
     { label: 'Settings', action: () => go('settings') },
     { label: 'Credits', action: () => go('credits') },
   ] : page === 'play' ? [
@@ -88,6 +88,7 @@ export function StartScreen() {
   useEffect(() => {
     if (phase !== 'start' || !ready) return;
     const onKey = (e: KeyboardEvent) => {
+      if (useGame.getState().howOpen) return; // the guide is on top
       if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); setSel(i => (i + 1) % items.length); sfx.step(); }
       if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); setSel(i => (i - 1 + items.length) % items.length); sfx.step(); }
       if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); const it = items[sel]; if (it && !it.locked) it.action?.(); }
@@ -104,19 +105,6 @@ export function StartScreen() {
       <div className="title-shade" />
       <div className="title-col">
         <h1 className="title-logo">Heist City</h1>
-        {page === 'how' && (
-          <div className="title-page">
-            <h2>How to play</h2>
-            <p>The gold is in one of eight targets and three police roadblocks are hidden in the streets. The city sealed both onchain, encrypted. Nobody can read them, not even the game's creator.</p>
-            <p>Walk or drive around. Scan to learn whether the gold is near (within 3 blocks) or far, and pay informants for tips. Careful: the police see every scan and tip on the public chain, and seal one more roadblock each time. Only you can decrypt the answers.</p>
-            <p>Open the safe: at a target's door press E and guess its 3-digit code (digits 1 to 8). Each guess tells you how many digits are right, and you get 7 tries. Only a target whose safe you opened can be robbed.</p>
-            <p>Open the map, pick that target, draw your getaway route to an exit and pull the heist. The outcome is computed while still encrypted, then every secret is revealed.</p>
-            <dl className="title-keys">
-              <dt>W A S D</dt><dd>Move</dd><dt>Shift</dt><dd>Run</dd><dt>F</dt><dd>Car</dd>
-              <dt>Q</dt><dd>Scan</dd><dt>E</dt><dd>Talk, open a safe</dd><dt>M</dt><dd>City map and heist planner</dd>
-            </dl>
-          </div>
-        )}
         {page === 'play' && (
           <div className="title-page">
             <h2>Play</h2>

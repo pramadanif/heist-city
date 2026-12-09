@@ -64,6 +64,8 @@ interface GameState {
   casebookOpen: boolean;
   /** the clock ran out before any safe was open: the round ends empty-handed */
   timeUp: boolean;
+  /** the How to play guide (title menu, H, or the phone) */
+  howOpen: boolean;
   lastClue: ClueNews | null;
   /** seconds left on the clock when the plan was committed (scored at the end) */
   timeAtCommit: number;
@@ -211,7 +213,7 @@ export const useGame = create<GameState>((set, get) => {
     cash: 1500, heat: 0, roadblocks: 3, startedAt: 0,
     pings: [], intel: [], log: [], askedInformants: [],
     target: null, route: [], sealed: false,
-    stepper: null, jobs: [], scanning: false, toast: null, prompt: null, planOpen: false, mapOpen: false, mapIntro: false, dialog: null, casebookOpen: false, timeUp: false, lastClue: null, timeAtCommit: 0,
+    stepper: null, jobs: [], scanning: false, toast: null, prompt: null, planOpen: false, mapOpen: false, mapIntro: false, dialog: null, casebookOpen: false, timeUp: false, howOpen: false, lastClue: null, timeAtCommit: 0,
     cracked: [], lockTries: {}, lockedOut: [], lockOpen: null,
     revealed: null, resultOpen: false, muted: false, busy: false, quality: savedQuality, ready: false, phoneOpen: false, tutorial: false, tutStep: 0,
     openPhone: () => { const s = get(); if (s.phase === 'explore' && !s.planOpen && !s.dialog && s.camMode === 'follow') set({ phoneOpen: true, camMode: 'phone' }); },
@@ -244,7 +246,7 @@ export const useGame = create<GameState>((set, get) => {
       set({
         client, phase: 'explore', camMode: brief ? 'prologue' : 'switch', cash: 1500, heat: 0, roadblocks: 3, startedAt: performance.now(),
         pings: [], intel: [], log: [], askedInformants: [], target: null, route: [], sealed: false,
-        revealed: null, resultOpen: false, planOpen: false, mapOpen: false, mapIntro: false, dialog: null, phoneOpen: false, casebookOpen: false, timeUp: false, lastClue: null, timeAtCommit: 0,
+        revealed: null, resultOpen: false, planOpen: false, mapOpen: false, mapIntro: false, dialog: null, phoneOpen: false, casebookOpen: false, timeUp: false, howOpen: false, lastClue: null, timeAtCommit: 0,
         cracked: [], lockTries: {}, lockedOut: [], lockOpen: null,
         tutorial: !!opts.tutorial, tutStep: 0,
       });

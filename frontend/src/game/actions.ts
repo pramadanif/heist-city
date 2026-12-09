@@ -18,6 +18,7 @@ export function doAction(code: string) {
   const g = useGame.getState();
   // skip the briefing (ignoring the very keypress that pressed Play)
   if (g.camMode === 'prologue') { if ((code === 'Enter' || code === 'Space' || code === 'Escape') && prologue.t > 0.8) void g.endPrologue(); return; }
+  if (g.howOpen) return; // the guide takes its own keys
   if (g.phoneOpen) { if (code === 'Escape' || code === 'Enter' || code === 'Backspace' || code === 'KeyP') g.closePhone(); return; }
   // the getaway cinematics can be skipped straight to the result
   if (g.phase === 'reveal') { if (code === 'Enter' || code === 'Escape' || code === 'Space') g.skipReveal(); return; }
@@ -38,6 +39,7 @@ export function doAction(code: string) {
     case 'KeyF': toggleCar(); break;
     case 'KeyM': case 'Tab': g.openMap(); break;
     case 'KeyP': g.openPhone(); break;
+    case 'KeyH': g.set({ howOpen: true }); break;
     case 'KeyC': g.set({ casebookOpen: true }); break;
   }
 }

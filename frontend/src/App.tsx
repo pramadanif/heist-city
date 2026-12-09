@@ -8,6 +8,7 @@ import { PrologueOverlay } from './ui/PrologueOverlay';
 import { TutorialCoach } from './ui/Tutorial';
 import { Scene } from './scene/Scene';
 import { Hud, Stepper } from './ui/Hud';
+import { HowToPlay } from './ui/HowToPlay';
 import { InformantDialog, PlanBoard, ResultPanel, StartScreen, TimeUp } from './ui/Overlays';
 
 export default function App() {
@@ -22,6 +23,7 @@ export default function App() {
       <ResultPanel />
       <Casebook />
       <TimeUp />
+      <HowToPlay />
       <LockCracker />
       <SkipReveal />
       <Phone />

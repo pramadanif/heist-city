@@ -99,6 +99,10 @@ export function Phone() {
               <span className="app-ico plan"><svg viewBox="0 0 24 24" aria-hidden><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 10h16M10 4v16M14 14l3 3" /></svg></span>
               Planner
             </button>
+            <button onClick={app(() => g.set({ howOpen: true }))}>
+              <span className="app-ico guide"><svg viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01" /></svg></span>
+              Guide
+            </button>
             <button className="on" aria-current="page">
               <span className="app-ico chat"><svg viewBox="0 0 24 24" aria-hidden><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /></svg></span>
               Messages

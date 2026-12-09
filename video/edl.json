@@ -1,0 +1,64 @@
+[
+  { "tag": "", "shots": [
+    { "clip": "briefing", "from": 8.6, "dur": 6, "say": ["Tonight, forty million euros in gold vanished somewhere in Paris."] },
+    { "clip": "briefing", "from": 18, "dur": 6, "say": ["On a normal blockchain, this heist is over in one block: anyone could read where the gold is."] }] },
+
+  { "tag": "Why it needs FHE", "shots": [{ "card": "compare", "dur": 12 }],
+    "lines": ["Heist City keeps every secret encrypted with Zama's FHE: the gold, the police roadblocks, every safe code, your getaway.",
+              "The police see every move you make. Not one answer."] },
+
+  { "tag": "Play onchain · no wallet", "code": "startSolo()", "shots": [
+    { "clip": "title", "from": 1, "dur": 2.5, "say": ["First-timers get a guided tutorial, and animated rules that show what the police can and can't see."] },
+    { "clip": "howto", "from": 6.4, "dur": 5 },
+    { "clip": "play", "from": 0.2, "dur": 6, "say": ["Then one click: Play onchain. No extension, no faucet: a burner wallet is funded for you."] },
+    { "clip": "sealing", "from": 0, "dur": 4.5, "say": ["startSolo seals the gold and three roadblocks on Sepolia."] }] },
+
+  { "tag": "The job", "shots": [
+    { "clip": "phone", "from": 1, "dur": 5, "pos": "top", "say": ["The Boss texts the job: eight targets, four exits, three informants."] },
+    { "clip": "map", "from": 0.5, "dur": 4.5, "say": ["Find the gold, open its safe, get out before the clock runs out."] }] },
+
+  { "tag": "Scan", "code": "scan(encrypted cell)", "shots": [
+    { "clip": "walk-1", "from": 0, "dur": 2.5, "say": ["Press Q to scan. My block leaves the browser encrypted.",
+                                                        "The distance to the gold is measured on ciphertext, and only I can decrypt it: near or far."] },
+    { "clip": "scan-1", "from": 0, "dur": 4.5 },
+    { "clip": "scan-1-answer", "from": 0, "dur": 4 },
+    { "clip": "walk-2", "from": 0.5, "dur": 2, "say": ["Everyone sees that I scanned. Nobody sees what I learned.",
+                                                        "But every scan and every tip seals one more encrypted roadblock."] },
+    { "clip": "scan-2", "from": 0, "dur": 4.5 },
+    { "clip": "scan-2-answer", "from": 0, "dur": 4 }] },
+
+  { "tag": "Informants", "code": "askInformant()", "shots": [
+    { "clip": "kid-ask", "from": 0.3, "dur": 6, "say": ["Informants sell yes-or-no answers, computed on the encrypted city.",
+                                                         "Pip tells me whether a roadblock waits by my exit."] },
+    { "clip": "kid-answer", "from": 0, "dur": 4.5 },
+    { "clip": "casebook", "from": 0.9, "dur": 4.7, "say": ["My casebook crosses off every target that no longer fits."] }] },
+
+  { "tag": "Open the safe", "code": "trySafe(3 encrypted digits)", "shots": [
+    { "clip": "safe-1", "from": 0, "dur": 3.7, "say": ["Only an opened safe can be robbed. It's Mastermind against a code that is never decrypted."] },
+    { "clip": "safe-1-answer", "from": 0, "dur": 3.2 },
+    { "clip": "safe-2", "from": 0, "dur": 3.6, "say": ["Each guess is scored with FHE, and only I see the dots: right place, wrong place."] },
+    { "clip": "safe-2-answer", "from": 0, "dur": 3.2 },
+    { "clip": "safe-3", "from": 0, "dur": 3.6, "say": ["Seven misses would bring the alarm. Three guesses, and the safe is open."] },
+    { "clip": "safe-3-answer", "from": 0, "dur": 3.2 }] },
+
+  { "tag": "The plan", "code": "commitPlan(target, route[8])", "shots": [
+    { "clip": "plan", "from": 0, "dur": 6, "say": ["Target and route leave my browser encrypted, padded to eight cells."] }] },
+
+  { "tag": "The getaway", "code": "resolve() · finalize()", "shots": [
+    { "clip": "heist", "from": 0, "dur": 8, "say": ["Anyone can call resolve. It checks the target, the safe and every roadblock on my route, all on ciphertext."] },
+    { "clip": "heist", "from": 8, "dur": 8, "say": ["No branch depends on a secret: a win and a loss cost exactly the same gas."] },
+    { "clip": "heist", "from": 16, "dur": 9, "say": ["Then the KMS decrypts the outcome, and finalize checks its signatures. We lost them."] },
+    { "clip": "heist", "from": 25.5, "dur": 8.4, "say": ["Now the city reveals where its roadblocks really were."] }] },
+
+  { "tag": "Verify", "code": "HeistGold · ERC-7984", "shots": [
+    { "clip": "result", "from": 0.5, "dur": 5.5, "say": ["A clean getaway: seventy-five gold bars, paid in HeistGold, an ERC-7984 token."] },
+    { "clip": "verify", "from": 0.3, "dur": 7, "crop": [520, 585, 880, 495], "pos": "top", "say": ["Everyone sees I won, only I see how much. Verify this round recomputes every result in my browser."] }] },
+
+  { "tag": "Proof", "shots": [{ "card": "proof", "dur": 10 }],
+    "lines": ["Both contracts are verified on Sepolia, with sixty-nine tests at full line coverage.",
+              "Every cheat we tried, like a route that dips under the map, is caught onchain."] },
+
+  { "tag": "", "shots": [{ "card": "outro", "dur": 7.5 }],
+    "lines": ["Heist City: a game that could not exist on a public blockchain.",
+              "Play it free in your browser. No wallet needed."] }
+]

@@ -1,0 +1,65 @@
+// Stills for the pitch edit, drawn by Chrome so they use the game's own type: subtitles (transparent PNGs laid
+// over the footage) and full-frame cards. This ffmpeg build has no drawtext/libass, so text arrives as images.
+import { launch } from './rec.mjs';
+import { pathToFileURL } from 'node:url';
+import { resolve, dirname, join } from 'node:path';
+import { writeFileSync } from 'node:fs';
+
+const font = p => pathToFileURL(resolve('../frontend/node_modules/@fontsource', p)).href;
+export const HEAD = `<meta charset="utf-8">
+<link rel="stylesheet" href="${font('bebas-neue/400.css')}">
+<link rel="stylesheet" href="${font('barlow-condensed/500.css')}">
+<link rel="stylesheet" href="${font('barlow-condensed/600.css')}">
+<link rel="stylesheet" href="${font('barlow-condensed/700.css')}">
+<link rel="stylesheet" href="${font('jetbrains-mono/400.css')}">
+<style>
+  html, body { margin: 0; width: 100vw; height: 100vh; background: transparent; overflow: hidden; color: #fff; font-family: 'Barlow Condensed', sans-serif; }
+  /* Netflix: ≤ 42 characters a line, two lines at most, centred, white; no box (an outline and shadow instead);
+     the last line at least 1/12 of the height above the bottom edge (90 px at 1080p). */
+  .subwrap { position: absolute; left: 0; right: 0; bottom: 92px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .sub { white-space: nowrap; text-align: center; color: #fff; font: 600 34px/1.25 'Barlow Condensed'; letter-spacing: .015em;
+    -webkit-text-stroke: 3px rgba(0, 0, 0, .85); paint-order: stroke fill;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, .7), 0 0 12px rgba(0, 0, 0, .45); }
+  .sub b { color: #ffd76a; font-weight: 600; }
+  .tag { display: flex; font: 700 16px 'Barlow Condensed'; letter-spacing: .16em; text-transform: uppercase; border-radius: 3px; overflow: hidden; opacity: .92; }
+  .tag span { padding: 4px 10px; background: #ffcf4a; color: #0a0d14; }
+  .tag code { padding: 4px 10px; background: rgba(0, 0, 0, .7); color: #9ec5ff; font: 400 15px 'JetBrains Mono'; letter-spacing: 0; text-transform: none; }
+  .track { width: 720px; height: 3px; border-radius: 2px; background: rgba(255, 207, 74, .35); }
+  .next { position: absolute; right: 48px; top: 40px; max-width: 620px; padding: 12px 18px; border-left: 4px solid #9ec5ff; background: rgba(6, 8, 14, .8);
+    font: 500 28px/1.25 'Barlow Condensed'; color: rgba(255, 255, 255, .8); }
+  .next small { display: block; font: 700 16px 'Barlow Condensed'; letter-spacing: .16em; text-transform: uppercase; color: #9ec5ff; }
+  .card { position: absolute; inset: 0; background: radial-gradient(ellipse at 30% 20%, #18223a 0%, #070a12 70%); padding: 110px 140px; box-sizing: border-box; }
+  .card h1 { margin: 0 0 18px; font: 400 104px/0.95 'Bebas Neue'; letter-spacing: .02em; }
+  .card h2 { margin: 0 0 40px; font: 600 40px/1.3 'Barlow Condensed'; color: rgba(255, 255, 255, .8); }
+  .y { color: #ffcf4a; } .b { color: #9ec5ff; } .r { color: #ff7a66; }
+  table { border-collapse: collapse; width: 100%; font: 600 38px 'Barlow Condensed'; }
+  th { text-align: left; font: 700 26px 'Barlow Condensed'; letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .55); padding: 0 0 14px; }
+  td { padding: 16px 0; border-top: 1px solid rgba(255, 255, 255, .12); }
+  .mono { font-family: 'JetBrains Mono'; font-size: 26px; }
+  .subwrap.top { top: 56px; bottom: auto; }
+  /* over busy game UI the subtitle gets a thin dark band, so it never reads into the text under it */
+  .subwrap.top .sub { padding: 4px 16px 6px; border-radius: 4px; background: rgba(0, 0, 0, .72); }
+  .next.low { top: auto; bottom: 60px; }
+  .note { margin: 26px 0 0; font: 500 28px 'Barlow Condensed'; color: rgba(255, 255, 255, .7); }
+  table.tx { font-size: 26px; } table.tx td { padding: 7px 0; }
+  .card td { padding: 12px 0; }
+  .foot { position: absolute; left: 140px; right: 140px; bottom: 70px; font: 500 26px 'Barlow Condensed'; color: rgba(255, 255, 255, .62); }
+</style>`;
+
+/** Render each { file, html } to a 1920×1080 PNG; transparent where the page has no background. */
+/** Returns, for items with a `rect` selector, that element's box in page pixels (keyed by file). */
+export async function renderStills(items, { width = 1920, height = 1080 } = {}) {
+  const { browser, page } = await launch({ width, height, headed: false });
+  const rects = {};
+  for (const it of items) {
+    // a file page, so the local font files may load (setContent pages can't read file:// URLs)
+    const tmp = join(dirname(it.file), '_still.html');
+    writeFileSync(tmp, `<!doctype html><html><head>${HEAD}</head><body>${it.html}</body></html>`);
+    await page.goto(pathToFileURL(tmp).href, { waitUntil: 'load' });
+    await page.evaluate(() => document.fonts.ready);
+    if (it.rect) rects[it.file] = await page.$eval(it.rect, e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+    await page.screenshot({ path: it.file, omitBackground: true, type: 'png' });
+  }
+  await browser.close();
+  return rects;
+}

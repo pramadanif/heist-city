@@ -124,6 +124,12 @@ log('helpers ready');
 
 await sleep(2500);
 await shot('title', { ms: 6000, note: 'title screen, night-time Paris, the Zama screen at the Arc' });
+await shot('howto', {
+  ms: 12000, note: 'How to play: the scan scene (the police see a scan, never its answer)',
+  action: async () => { await click('how to play'); await sleep(300); await page.keyboard.press('Digit2'); },
+});
+await page.keyboard.press('Escape');
+await sleep(600);
 
 await shot('play', {
   ms: 7000, note: mode === 'onchain' ? 'Play onchain: node, burner wallet, getaway fuel' : 'Practice',

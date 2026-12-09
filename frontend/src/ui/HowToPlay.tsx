@@ -1,19 +1,17 @@
-// How to play: six short chapters, each with a looping animation that acts the rule out on the same 8 × 8 board
-// the planner uses. Everything shown is computed from the game's own rules (logic.ts, lock.ts, world.ts), so the
-// guide can't drift from the game.
+// How to play: six short chapters, each a looping scene that acts the rule out with the thief, the informants and
+// the police (howScenes.tsx), and the planner's own 8 × 8 board for the getaway. Numbers come from the game's
+// rules (logic.ts, lock.ts, world.ts), so the guide can't drift from the game.
 import { useEffect, useState, type ReactNode } from 'react';
 import { useGame } from '../game/store';
 import { MAX_ROUTE, NEAR_BLOCKS, manh } from '../game/logic';
-import { LOCK, lockFeedback, type Code, type Feedback } from '../game/lock';
-import { COLS, EXITS, VAULTS, cname } from '../game/world';
+import { LOCK } from '../game/lock';
+import { COLS, EXITS, VAULTS } from '../game/world';
 import { sfx } from '../game/sfx';
+import { hex } from './howActors';
+import { FEEDBACK, G0, GSTEP, GUESSES, InformantScene, JobScene, SEG, SafeScene, ScanScene, VerdictScene, type SceneFn } from './howScenes';
 
 const S = 38, PAD = 22, SIDE = S * 8 + PAD * 2;
 const X = (c: number) => PAD + c * S, Y = (r: number) => PAD + r * S;
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-const smooth = (x: number) => { const k = clamp01(x); return k * k * (3 - 2 * k); };
-/** A ciphertext-looking handle that changes as the animation runs. */
-const hex = (seed: number, n = 4) => (((seed + 1) * 2654435761) >>> 0).toString(16).padStart(8, '0').slice(0, n);
 
 /** Seconds into a loop of `len`; a still frame at `still` for people who ask for less motion. */
 function useLoop(len: number, still: number, key: number) {
@@ -45,7 +43,6 @@ function Board({ vault, cell, children }: { vault?: (i: number) => string; cell?
         <g key={v.short} className={`hb-vault ${vault?.(i) ?? ''}`}>
           <rect x={X(v.c) + 3} y={Y(v.r) + 3} width={S - 6} height={S - 6} rx="4" />
           <text x={X(v.c) + S / 2} y={Y(v.r) + S / 2 + 3}>{v.short}</text>
-          <path className="hb-x" d={`M${X(v.c) + 7} ${Y(v.r) + 7} L${X(v.c) + S - 7} ${Y(v.r) + S - 7} M${X(v.c) + S - 7} ${Y(v.r) + 7} L${X(v.c) + 7} ${Y(v.r) + S - 7}`} />
         </g>
       ))}
       {children}
@@ -53,211 +50,92 @@ function Board({ vault, cell, children }: { vault?: (i: number) => string; cell?
   );
 }
 
-/** A label that pops over the animation: an answer, a stamp, the police reacting. */
-const Pop = ({ kind, children }: { kind: 'stamp' | 'police' | 'near' | 'commit'; children: ReactNode }) => <span className={`how-pop ${kind}`}>{children}</span>;
-
-/** A small padlock drawn at (x, y). */
-const Lock = ({ x, y, open = false }: { x: number; y: number; open?: boolean }) => (
-  <g className={`hb-lock ${open ? 'open' : ''}`} transform={`translate(${x} ${y})`}>
-    <path d={open ? 'M-3 -1 V-4 a3 3 0 0 1 6 0' : 'M-3 -1 V-4 a3 3 0 0 1 6 0 V-1'} />
-    <rect x="-4.5" y="-1" width="9" height="7" rx="1.5" />
-  </g>
-);
-
-const RoadblockMark = ({ cell, hidden }: { cell: number; hidden: boolean }) => {
-  const x = X(cell & 7) + S / 2, y = Y(cell >> 3) + S / 2;
+/** A police car seen from above, its roof lights flashing; `guess` draws it faint, as a rumour. */
+const TopCop = ({ cell, t, guess = false }: { cell: number; t: number; guess?: boolean }) => {
+  const red = Math.floor(t * 7) % 2 === 0;
   return (
-    <g className={`hb-rb ${hidden ? 'hidden' : ''}`} transform={`translate(${x} ${y})`}>
-      <rect x="-13" y="-5" width="26" height="10" rx="2" />
-      <path d="M-9 -5 l-4 10 M-1 -5 l-4 10 M7 -5 l-4 10" />
-      <text y="4">?</text>
+    <g transform={`translate(${X(cell & 7) + S / 2} ${Y(cell >> 3) + S / 2})`} opacity={guess ? 0.75 : 1}>
+      <circle r="17" fill={red ? 'rgba(229,83,61,.3)' : 'rgba(80,140,255,.3)'} />
+      <rect x="-8" y="-13" width="16" height="26" rx="4" fill="#eef0f4" />
+      <rect x="-8" y="-4" width="16" height="7" fill="#11141c" />
+      <rect x="-6" y="-2" width="6" height="3" fill={red ? '#ff4a3a' : '#7a2a24'} /><rect x="0" y="-2" width="6" height="3" fill={red ? '#24365e' : '#4a8cff'} />
     </g>
   );
 };
 
-// 1 · the job ------------------------------------------------------------------------------------------------
-const SHOW_GOLD = 4, SHOW_RB = [11, 37, 52];
-function JobStage({ t }: { t: number }) {
-  const sealed = t > 4.2;
-  let coin: { x: number; y: number } | null = null;
-  if (t > 1.8 && t < 4.4) {
-    const order = [0, 3, 5, 2, 1, 6, 7, SHOW_GOLD];
-    const v = VAULTS[order[Math.min(order.length - 1, Math.floor((t - 1.8) / 0.25))]];
-    coin = { x: X(v.c) + S / 2, y: Y(v.r) + 8 };
-  }
-  return (<>
-    <Board vault={i => (t < 0.3 + i * 0.15 ? 'hide' : sealed ? 'sealed' : '')}>
-      {coin && <g className="hb-coin" transform={`translate(${coin.x} ${coin.y})`}><rect x="-9" y="-4" width="18" height="8" rx="1.5" /></g>}
-      {sealed && VAULTS.map((v, i) => (
-        <g key={v.short}>
-          <Lock x={X(v.c) + S - 9} y={Y(v.r) + 10} />
-          <text className="hb-hex" x={X(v.c) + S / 2} y={Y(v.r) + S - 6}>0x{hex(i + Math.floor(t * 3))}</text>
-        </g>
-      ))}
-      {SHOW_RB.map((c, k) => t > 5.2 + k * 0.4 && <RoadblockMark key={c} cell={c} hidden={t > 7} />)}
-    </Board>
-    {t > 7 && <Pop kind="stamp">Sealed onchain</Pop>}
-  </>);
-}
+/** The getaway car seen from above, pointing along `angle` (degrees, 0 = right). */
+const TopCar = ({ x, y, angle }: { x: number; y: number; angle: number }) => (
+  <g transform={`translate(${x} ${y}) rotate(${angle})`}>
+    <rect x="-13" y="-7.5" width="26" height="15" rx="4" fill="#232836" stroke="#ffcf4a" strokeWidth="1.5" />
+    <rect x="1" y="-5.5" width="7" height="11" rx="2" fill="#4b5a78" />
+    <rect x="-10" y="-4" width="6" height="8" rx="1" fill="#ffcf4a" />
+  </g>
+);
 
-// 2 · scan ---------------------------------------------------------------------------------------------------
-const WALK = [[7, 1], [6, 1], [5, 1], [5, 2], [4, 2]] as const;
-const SCAN = { r: 4, c: 2 };
-function ScanStage({ t }: { t: number }) {
-  const k = smooth(t / 2.2) * (WALK.length - 1), i0 = Math.min(WALK.length - 2, Math.floor(k)), f = k - i0;
-  const pr = WALK[i0][0] + (WALK[i0 + 1][0] - WALK[i0][0]) * f, pc = WALK[i0][1] + (WALK[i0 + 1][1] - WALK[i0][1]) * f;
-  const px = X(pc) + S / 2, py = Y(pr) + S / 2;
-  const d = (i: number) => manh(i >> 3, i & 7, SCAN.r, SCAN.c);
-  const lit = (i: number) => t > 5.4 + d(i) * 0.12 && d(i) <= NEAR_BLOCKS;
-  const crossed = (i: number) => t > 7 && manh(VAULTS[i].r, VAULTS[i].c, SCAN.r, SCAN.c) > NEAR_BLOCKS;
-  const sweep = clamp01((t - 3.8) / 1.6);
-  return (<>
-    <Board cell={i => (lit(i) ? 'near' : '')} vault={i => (crossed(i) ? 'x' : lit(VAULTS[i].r * 8 + VAULTS[i].c) ? 'hot' : '')}>
-      {t > 3.8 && t < 5.6 && <circle className="hb-sweep" cx={px} cy={py} r={10 + sweep * 150} style={{ opacity: 1 - sweep }} />}
-      <g className="hb-you" transform={`translate(${px} ${py})`}><circle r="8" /><text y="3">YOU</text></g>
-      {t > 2.4 && t < 5.4 && (
-        <g className="hb-tag" transform={`translate(${px} ${py - 24})`}>
-          <rect x="-46" y="-10" width="92" height="17" rx="3" />
-          <text y="2">{cname(SCAN.r, SCAN.c)} → 0x{hex(Math.floor(t * 6), 6)}</text>
-        </g>
-      )}
-    </Board>
-    {t > 5.4 && t < 8.8 && <Pop kind="near">NEAR{t > 7 && <small>3 of 8 left</small>}</Pop>}
-    {t > 8.8 && <Pop kind="police">+1 roadblock</Pop>}
-  </>);
-}
-
-// 3 · informants ---------------------------------------------------------------------------------------------
-function InformantStage({ t }: { t: number }) {
-  const ans = t < 2.4 ? null : t < 4.4 ? `0x${hex(Math.floor(t * 8), 8)}` : 'NO';
-  const east = (c: number) => c >= 4;
-  return (
-    <div className="how-npc">
-      <div className="how-npc-top">
-        <span className="how-av">M</span>
-        <div><b>Margot</b><small>Waitress at the Homomorphic Café</small></div>
-        <span className={`how-pay ${t > 1 && t < 2.4 ? 'go' : t >= 2.4 ? 'paid' : ''}`}>€500</span>
-      </div>
-      <div className="how-q">Is the gold on the east side (columns E to H)?</div>
-      <div className={`how-ans ${ans === null ? 'wait' : ans === 'NO' ? 'no' : 'enc'}`}>
-        {ans === null ? 'Paying…' : ans === 'NO' ? <><b>NO</b><span>The gold is on the west side. Decrypted for you alone.</span></> : <><code>{ans}</code><span>An encrypted yes or no, computed onchain</span></>}
-      </div>
-      <div className="how-npc-board">
-        <Board cell={i => (t > 5.2 && east(i & 7) ? 'off' : '')} vault={i => (t > 5.8 && east(VAULTS[i].c) ? 'x' : '')} />
-      </div>
-      {t > 8 && <Pop kind="police">+1 roadblock</Pop>}
-    </div>
-  );
-}
-
-// 4 · the safe -----------------------------------------------------------------------------------------------
-const CODE: Code = [2, 6, 4];
-const GUESSES: Code[] = [[1, 2, 3], [2, 4, 5], [2, 6, 4]];
-const FEEDBACK = GUESSES.map(g => lockFeedback(g, CODE));
-const G0 = 0.6, GSTEP = 3.6;
-function Pegs({ f }: { f: Feedback }) {
-  const pegs = [...Array(f.exact).fill('exact'), ...Array(f.near).fill('near')];
-  while (pegs.length < LOCK.digits) pegs.push('none');
-  return <span className="pegs">{pegs.map((p, i) => <i key={i} className={p} />)}</span>;
-}
-function SafeStage({ t }: { t: number }) {
-  const cur = Math.min(GUESSES.length - 1, Math.max(0, Math.floor((t - G0) / GSTEP)));
-  const s0 = G0 + cur * GSTEP;
-  const typed = GUESSES[cur].filter((_, j) => t > s0 + j * 0.35);
-  const checking = t > s0 + 1.2 && t < s0 + 2.2;
-  const done = GUESSES.filter((_, k) => t > G0 + k * GSTEP + 2.2).length;
-  const open = done === GUESSES.length;
-  const pressed = GUESSES[cur].find((_, j) => t > s0 + j * 0.35 && t < s0 + j * 0.35 + 0.22);
-  return (
-    <div className={`how-safe ${open ? 'open' : ''}`}>
-      <div className="how-dial">
-        {Array.from({ length: LOCK.digits }, (_, i) => <span key={i} className={typed[i] && !open ? 'set' : ''}>{open ? '✓' : t < s0 ? '·' : typed[i] ?? '·'}</span>)}
-      </div>
-      <div className="how-status">{open ? 'Safe open. This target can now be robbed.' : checking ? <><i className="spin" /> Checked against the code, still encrypted…</> : `${LOCK.tries - done} tries left`}</div>
-      <div className="how-safe-row">
-        <div className="how-keys">{Array.from({ length: LOCK.symbols }, (_, i) => <span key={i} className={pressed === i + 1 ? 'down' : ''}>{i + 1}</span>)}</div>
-        <ol className="how-log">
-          {GUESSES.map((g, k) => k < done && <li key={k}><span>{g.join(' ')}</span><Pegs f={FEEDBACK[k]} /></li>)}
-        </ol>
-      </div>
-    </div>
-  );
-}
-const peg = (f: Feedback) => {
-  const p: string[] = [];
-  if (f.exact) p.push(`${f.exact} gold`);
-  if (f.near) p.push(`${f.near} white`);
-  return p.length ? p.join(' and ') : 'no';
-};
-const meaning = (f: Feedback) =>
-  f.exact === LOCK.digits ? 'every digit right: the safe opens.'
-    : f.exact && f.near ? 'one digit is right and in its place, another is in the code but somewhere else.'
-      : f.exact ? `${f.exact} digit${f.exact > 1 ? 's are' : ' is'} right and in place.`
-        : f.near ? `${f.near === 1 ? 'one digit is' : `${f.near} digits are`} in the code, but in another place.`
-          : 'none of these digits is in the code.';
+const Pop = ({ children }: { children: ReactNode }) => <span className="how-pop commit">{children}</span>;
 
 // 5 · the plan -----------------------------------------------------------------------------------------------
-const PLAN_TARGET = 2; // Mirage Jewelers, C3
+const PLAN_TARGET = 2; // Mirage Jewelers, D3
 const ROUTE = [11, 3, 2, 1, 0]; // D2 → D1 → C1 → B1 → A1 (North Station)
 const HOT_EXIT = 1; // Pip: "a roadblock next to the Ring Road"
 const hot = (i: number) => manh(i >> 3, i & 7, EXITS[HOT_EXIT].r, EXITS[HOT_EXIT].c) <= 1;
+const DRIVE = 9.6, CELL_T = 0.45;
 function PlanStage({ t }: { t: number }) {
   const steps = ROUTE.filter((_, k) => t > 3 + k * 0.8).length;
-  const enc = t > 8.4;
-  const end = steps ? ROUTE[steps - 1] : VAULTS[PLAN_TARGET].r * 8 + VAULTS[PLAN_TARGET].c;
-  const next = (i: number) => steps < ROUTE.length && t > 2.8 && manh(i >> 3, i & 7, end >> 3, end & 7) === 1 && !ROUTE.slice(0, steps).includes(i);
+  const enc = t > 7.6 && t < DRIVE;
   const v = VAULTS[PLAN_TARGET];
+  const start = v.r * 8 + v.c;
+  const end = steps ? ROUTE[steps - 1] : start;
+  const next = (i: number) => steps < ROUTE.length && t > 2.8 && manh(i >> 3, i & 7, end >> 3, end & 7) === 1 && !ROUTE.slice(0, steps).includes(i);
+  // the getaway drives the route, then off the map through the exit
+  const path = [start, ...ROUTE].map(c => ({ x: X(c & 7) + S / 2, y: Y(c >> 3) + S / 2 }));
+  path.push({ x: path[path.length - 1].x, y: path[path.length - 1].y - S * 1.2 });
+  const d = (t - DRIVE) / CELL_T, k = Math.min(path.length - 2, Math.floor(d)), f = d - k;
+  const car = d > 0 && d < path.length - 1 ? {
+    x: path[k].x + (path[k + 1].x - path[k].x) * f, y: path[k].y + (path[k + 1].y - path[k].y) * f,
+    a: Math.atan2(path[k + 1].y - path[k].y, path[k + 1].x - path[k].x) * 180 / Math.PI,
+  } : null;
   return (<>
     <Board
       cell={i => [t > 1.5 && hot(i) ? 'risky' : '', ROUTE.indexOf(i) >= 0 && ROUTE.indexOf(i) < steps ? 'route' : next(i) ? 'next' : '', steps === ROUTE.length && i === 0 ? 'out' : ''].join(' ')}
       vault={i => (i === PLAN_TARGET ? 'target' : 'faint')}>
-      <Lock x={X(v.c) + S - 9} y={Y(v.r) + 10} open />
+      {t > 1.5 && [EXITS[HOT_EXIT].r * 8 + EXITS[HOT_EXIT].c - 1, (EXITS[HOT_EXIT].r + 1) * 8 + EXITS[HOT_EXIT].c].map(c => <TopCop key={c} cell={c} t={t} guess />)}
       {ROUTE.slice(0, steps).map((c, k) => (
         <text key={c} className={`hb-step ${enc ? 'enc' : ''}`} x={X(c & 7) + S / 2} y={Y(c >> 3) + S / 2 + 4}>{enc ? hex(k + Math.floor(t * 4), 3) : k + 1}</text>
       ))}
       {t > 1.5 && (
         <g className="hb-note" transform={`translate(${X(EXITS[HOT_EXIT].c) + S - 2} ${Y(EXITS[HOT_EXIT].r + 2) + S / 2 + 3})`}>
-          <text textAnchor="end">Pip: Ring Road is hot</text>
+          <text textAnchor="end">Pip: police at the Ring Road</text>
         </g>
       )}
+      {car && <TopCar x={car.x} y={car.y} angle={car.a} />}
     </Board>
-    {enc && <Pop kind="commit">commitPlan: 1 target + {MAX_ROUTE} cells, all encrypted</Pop>}
+    {enc && <Pop>commitPlan: 1 target + {MAX_ROUTE} cells, all encrypted</Pop>}
+    {t > DRIVE + CELL_T * (path.length - 1) && <Pop>Out by the North Station, clear of the police</Pop>}
   </>);
 }
 
-// 6 · the verdict --------------------------------------------------------------------------------------------
-const CHECKS = ['Is it the target that holds the gold?', 'Did you open its safe?', 'Does the route miss every roadblock?'];
-function VerdictStage({ t }: { t: number }) {
-  const revealed = t > 6.6;
-  return (
-    <div className="how-verdict">
-      <div className="how-plan-card">
-        <small>Your plan, encrypted in your browser</small>
-        <code>target 0x{hex(Math.floor(t * 5), 6)} · route 8 × 0x{hex(Math.floor(t * 5) + 3, 4)}…</code>
-      </div>
-      <ul className="how-checks">
-        {CHECKS.map((c, k) => {
-          const st = revealed ? 'yes' : t > 1.6 + k * 1.2 ? 'enc' : t > 1.2 + k * 1.2 ? 'busy' : '';
-          return <li key={c} className={st}><span>{c}</span><em>{st === 'yes' ? 'YES' : st === 'enc' ? `0x${hex(k + Math.floor(t * 6), 4)}` : st === 'busy' ? '…' : ''}</em></li>;
-        })}
-      </ul>
-      <p className={`how-verdict-note ${t > 5.2 ? 'on' : ''}`}>{revealed ? 'Decrypted for everyone. Anyone can check it.' : 'Combined into one encrypted outcome. Nobody sees the parts.'}</p>
-      <p className={`how-reveal ${t > 8.6 ? 'on' : ''}`}>Gold: <b>{VAULTS[PLAN_TARGET].short}</b> · roadblocks: <b>{SHOW_RB.map(c => cname(c >> 3, c & 7)).join(', ')}</b> · your route: <b>{ROUTE.map(c => cname(c >> 3, c & 7)).join(' → ')}</b></p>
-      <div className="how-outcomes">
-        <div className={revealed ? 'win' : ''}><b>Getaway</b><span>★★ all three yes</span></div>
-        <div><b>Wrong door</b><span>★ clean, no gold</span></div>
-        <div><b>Busted</b><span>hit a roadblock</span></div>
-      </div>
-    </div>
-  );
-}
+const peg = (k: number) => {
+  const f = FEEDBACK[k], p: string[] = [];
+  if (f.exact) p.push(`${f.exact} gold`);
+  if (f.near) p.push(`${f.near} white`);
+  return `${p.join(' + ') || 'no'} dot${f.exact + f.near === 1 ? '' : 's'}`;
+};
+const meaning = (k: number) => {
+  const f = FEEDBACK[k];
+  return f.exact === LOCK.digits ? 'every digit right, the safe opens.'
+    : f.exact && f.near ? 'one digit is right and in place, another is in the code but elsewhere.'
+      : f.exact ? 'right digit, right place.'
+        : f.near ? 'a digit is in the code, but in another place.'
+          : 'none of these digits is in the code.';
+};
 
-interface Chapter { title: string; keys?: string; len: number; still: number; Stage: (p: { t: number }) => ReactNode; beats: [number, string][]; lead: string; points: ReactNode[]; tip?: string }
+interface Chapter { title: string; keys?: string; len: number; still: number; Stage: SceneFn; beats: [number, string][]; lead: string; points: ReactNode[]; tip?: string }
 
 const CHAPTERS: Chapter[] = [
   {
-    title: 'The job', len: 10, still: 8, Stage: JobStage,
-    beats: [[0, 'Eight targets in this quarter of Paris, and four exits.'], [1.8, 'The contract hides the gold in one of them, picked with encrypted randomness.'], [4.2, 'Sealed: onchain every target looks the same.'], [5.2, 'Three police roadblocks are hidden in the streets the same way.'], [7, 'Nobody can read them. Not you, not the police, not the game\'s creator.']],
+    title: 'The job', len: 13, still: 11.5, Stage: JobScene,
+    beats: [[0, 'An armoured van brings the gold into the quarter.'], [3.3, 'It goes into one of 8 targets. Which one is chosen onchain, encrypted.'], [6, 'Now every target looks the same. Nobody can tell which one holds the gold.'], [6.6, 'The police set roadblocks the same way: three to start.'], [10.3, 'Then they hide. You won\'t see them, and neither will anyone reading the chain.'], [10.9, 'The Boss: find the gold and get out.']],
     lead: 'One of 8 targets holds the gold. Find it, open its safe, and drive out through one of 4 exits before the 5:00 clock runs out.',
     points: [
       'The gold\'s target and 3 police roadblocks are picked by the contract and stay encrypted (Zama FHE). Reading the blockchain doesn\'t reveal them.',
@@ -267,8 +145,8 @@ const CHAPTERS: Chapter[] = [
     ],
   },
   {
-    title: 'Scan', keys: 'Q', len: 11, still: 9.5, Stage: ScanStage,
-    beats: [[0, 'Walk anywhere in the city and press Q.'], [2.4, 'Your block is encrypted in your browser before it is sent.'], [3.8, 'The contract measures the distance to the gold on ciphertext.'], [5.4, `Only you can decrypt the answer: NEAR, the gold is within ${NEAR_BLOCKS} blocks.`], [7, 'Targets outside the zone are crossed off. 3 of 8 left.'], [8.8, 'The police saw a scan, not its answer: +1 roadblock.']],
+    title: 'Scan', keys: 'Q', len: 13, still: 9, Stage: ScanScene,
+    beats: [[0, 'Walk anywhere in the city.'], [2.6, 'Press Q: the scanner pings from where you stand.'], [4, 'Your block leaves your phone encrypted. The contract measures the distance to the gold on ciphertext.'], [6.6, `Only your phone can decrypt the answer: NEAR, the gold is within ${NEAR_BLOCKS} blocks.`], [8.4, 'The police see that you scanned. Never where, never the answer.'], [11, 'But they react: one more roadblock.']],
     lead: 'The scanner tells you whether the gold is near or far from the block you stand on.',
     points: [
       <><b className="t-near">Near</b>: the gold's target is within {NEAR_BLOCKS} blocks, counted along the streets (no diagonals). <b className="t-far">Far</b>: {NEAR_BLOCKS + 1} or more.</>,
@@ -279,8 +157,8 @@ const CHAPTERS: Chapter[] = [
     tip: 'Scan from different sides of the quarter. Two well-placed scans usually leave one or two targets.',
   },
   {
-    title: 'Informants', keys: 'E', len: 11, still: 7.5, Stage: InformantStage,
-    beats: [[0, 'Walk up to an informant and press E.'], [1, 'Pay €500 for one yes-or-no question.'], [2.4, 'The answer is computed on the encrypted city and comes back encrypted.'], [4.4, 'Only you can decrypt it: NO, the gold is on the west side.'], [5.8, 'The east-side targets are crossed off.'], [8, 'The police saw you pay, not what you heard: +1 roadblock.']],
+    title: 'Informants', keys: 'E', len: 13, still: 7, Stage: InformantScene,
+    beats: [[0, 'Walk up to an informant and press E.'], [2.5, 'Pay €500 for one yes-or-no question.'], [3.5, 'Her answer is computed on the encrypted city. Out loud it\'s just ciphertext.'], [5.4, 'Only your phone can decrypt it: NO, the gold is on the west side.'], [7.6, 'A patrol drives by. They saw you pay. They didn\'t hear a thing.'], [11.2, 'They react anyway: one more roadblock.']],
     lead: 'Three informants sell one encrypted yes-or-no answer each, for €500.',
     points: [
       <><b>Margot</b>, the waitress: is the gold on the east side (columns E to H)? Crosses off targets.</>,
@@ -290,10 +168,10 @@ const CHAPTERS: Chapter[] = [
     ],
   },
   {
-    title: 'Open the safe', keys: 'E', len: 12.5, still: 11.5, Stage: SafeStage,
+    title: 'Open the safe', keys: 'E', len: 13.5, still: 12, Stage: SafeScene,
     beats: [
       [0, 'At the target\'s door, press E and guess its 3-digit code.'],
-      ...GUESSES.map((g, k): [number, string] => [G0 + k * GSTEP + 2.2, `${g.join(' ')}: ${peg(FEEDBACK[k])} dot${FEEDBACK[k].exact + FEEDBACK[k].near === 1 ? '' : 's'}, ${meaning(FEEDBACK[k])}`]),
+      ...GUESSES.map((g, k): [number, string] => [G0 + k * GSTEP + 2.2, `${g.join(' ')}: ${peg(k)}, ${meaning(k)}`]),
     ],
     lead: 'You can only rob a target whose safe you opened. Each guess tells you how close you are.',
     points: [
@@ -305,8 +183,8 @@ const CHAPTERS: Chapter[] = [
     tip: 'After a dot, change one digit at a time. The safe panel counts how many codes still fit.',
   },
   {
-    title: 'Plan the getaway', keys: 'M', len: 12, still: 8, Stage: PlanStage,
-    beats: [[0, 'Open the map (M), press Plan the heist and pick a target you opened.'], [1.5, 'Your tips mark streets: striped red is risky.'], [2.8, 'Step cell by cell to an exit. No diagonals.'], [3 + ROUTE.length * 0.8, `Out by the ${EXITS[0].name}, around the hot Ring Road.`], [8.4, `Encrypt & go: target and route are encrypted, padded to ${MAX_ROUTE} cells.`]],
+    title: 'Plan the getaway', keys: 'M', len: 13, still: 8, Stage: PlanStage,
+    beats: [[0, 'Open the map (M), press Plan the heist and pick a target you opened.'], [1.5, 'Pip said the police are at the Ring Road: those streets are striped red.'], [2.8, 'Step cell by cell to an exit, away from them. No diagonals.'], [7.6, `Encrypt & go: target and route are encrypted, padded to ${MAX_ROUTE} cells.`], [DRIVE, 'If the route is clear, your getaway drives exactly this way out.']],
     lead: 'Draw your way out from the target to an exit, around the streets your tips marked risky.',
     points: [
       `Start on a cell next to the target, then step to a neighbouring cell until you reach an exit. Up to ${MAX_ROUTE} cells.`,
@@ -316,14 +194,14 @@ const CHAPTERS: Chapter[] = [
     ],
   },
   {
-    title: 'The verdict', len: 12, still: 10, Stage: VerdictStage,
-    beats: [[0, 'Your plan leaves your browser encrypted.'], [1.2, 'The contract checks it against the hidden gold and roadblocks, all on ciphertext.'], [5.2, 'The three checks become one encrypted outcome.'], [6.6, 'Then the round is decrypted publicly: a getaway.'], [8.6, 'Every secret is revealed, so anyone can verify the round.']],
-    lead: 'The city decides while everything is still encrypted, then reveals the whole round.',
+    title: 'The verdict', len: SEG * 3, still: SEG * 0.8, Stage: VerdictScene,
+    beats: [[0, 'Getaway: right target, safe open, route clear. The bars ride in the boot.'], [SEG, 'Wrong door: you got out clean, but the gold was in another target.'], [SEG * 2, 'Busted: one roadblock on your route is enough.']],
+    lead: 'The contract checks your encrypted plan without decrypting it, then reveals the whole round to everyone.',
     points: [
       <><b>Getaway</b>: right target, safe open and no roadblock on your route. You carry off 16 to 79 gold bars. Onchain they are paid in HeistGold, a confidential token only you can read.</>,
       <><b>Wrong door</b>: a clean escape, but the gold was elsewhere or the safe was shut.</>,
       <><b>Busted</b>: your route crossed a roadblock.</>,
-      'Stars: ★ get away · ★★ with the gold · ★★★ with the gold and 2:00 or more left when you commit. Press Verify on the result to recompute the round yourself.',
+      'Stars: ★ get away · ★★ with the gold · ★★★ with the gold and 2:00 or more left when you commit. Afterwards every secret is public: press Verify to recompute the round yourself.',
     ],
   },
 ];
@@ -368,7 +246,7 @@ export function HowToPlay() {
         </nav>
         <div className="how-body" key={ch}>
           <div className="how-stage">
-            <div className="how-anim"><c.Stage t={t} /></div>
+            <div className={`how-anim ${c.Stage === PlanStage ? 'board' : ''}`}><c.Stage t={t} /></div>
             <p className="how-beat" aria-live="polite" key={beat}>{beat}</p>
             <div className="how-time"><i style={{ width: `${(t / c.len) * 100}%` }} /></div>
           </div>

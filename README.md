@@ -224,7 +224,7 @@ is paused, each step shows live, and you can keep walking.
 | [frontend/src/game/](frontend/src/game) | the rules, mirrored from the contract and used to re-check a finished round; 41 tests |
 | [frontend/src/web3/](frontend/src/web3) | `RealHeistClient` (Sepolia + Zama relayer), `MockHeistClient` (Practice), the burner wallet |
 | [frontend/api/topup.ts](frontend/api/topup.ts) | "getaway fuel": tops up burner wallets with test ETH, limited per wallet, per IP and per hour |
-| [frontend/e2e/](frontend/e2e) | a fresh-browser script that times "Play onchain" to playing |
+| [frontend/e2e/](frontend/e2e) | fresh-browser scripts: `connect.mjs` times "Play onchain" to playing, `round.mjs` plays a whole onchain round to a verified result |
 | [docs/](docs) | evaluation against the criteria, the privacy model, verification, architecture, testing |
 
 ## Build it yourself
@@ -253,7 +253,9 @@ Things that cost us time, in case they help the next builder:
 
 - **Plugin and library versions.** `@fhevm/hardhat-plugin` 0.4.2 accepts `@fhevm/solidity` 0.11.x only (0.13.x
   fails on `ZamaConfig.sol`), and 0.11 has no `FHE.isIn`, so set membership is written as `FHE.eq` folded with
-  `FHE.or`.
+  `FHE.or`. The plugin still runs on the legacy relayer SDK, so the unit tests use it on the mock while everything
+  that talks to Sepolia (the game in the browser, the Sepolia test, `heist:verify`, `heist:night-shift`) uses the
+  Zama SDK, `@zama-fhe/sdk` 3.9.2. It worked against contracts built on `@fhevm/solidity` 0.11.1 without a change.
 - **Load-balanced public RPCs answer from a block behind.** Reading state right after a transaction, and even the
   gas estimate of the next one, can see the old phase. We read with `blockTag` set to the receipt's block and retry
   a simulation that reverts before anything is sent.

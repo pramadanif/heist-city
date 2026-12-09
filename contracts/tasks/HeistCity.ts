@@ -1,5 +1,6 @@
 import { task } from "hardhat/config";
-import type { HardhatRuntimeEnvironment, TaskArguments } from "hardhat/types";
+import type { HardhatRuntimeEnvironment, HttpNetworkConfig, TaskArguments } from "hardhat/types";
+import { decryptPublic, zamaSepolia } from "./zama";
 
 const PHASES = ["None", "Active", "Committed", "Resolved", "Finalized"];
 
@@ -44,8 +45,7 @@ task("heist:verify", "Recompute a finished round from its revealed secrets")
   .addParam("player", "The player's address")
   .addOptionalParam("address", "HeistCity address (defaults to the deployment)")
   .setAction(async function (args: TaskArguments, hre) {
-    const { fhevm } = hre;
-    await fhevm.initializeCLIApi();
+    const zama = await zamaSepolia((hre.network.config as HttpNetworkConfig).url);
     const at = args.address ?? (await hre.deployments.get("HeistCity")).address;
     const game = await hre.ethers.getContractAt("HeistCity", at);
     const phase = Number(await game.phaseOf(args.player));
@@ -55,7 +55,7 @@ task("heist:verify", "Recompute a finished round from its revealed secrets")
     const blockH = [...(await game.roadblocks(args.player))];
     const goldH = await game.goldHandle(args.player);
     const handles = [goldH, targetH, ...routeH, validH, openedH, ...blockH];
-    const clear = (await fhevm.publicDecrypt(handles)).clearValues as Record<string, bigint | boolean>;
+    const clear = (await decryptPublic(zama, handles)).clearValues as Record<string, bigint | boolean>;
     const n = (h: string) => Number(clear[h]);
 
     const gold = n(goldH),
@@ -144,8 +144,8 @@ task("heist:night-shift", "Resolve and finalize heists left half done")
   .addOptionalParam("blocks", "How far back to look for committed plans", "7200")
   .addOptionalParam("player", "Only this player")
   .setAction(async function (args: TaskArguments, hre) {
-    const { fhevm, ethers } = hre;
-    await fhevm.initializeCLIApi();
+    const { ethers } = hre;
+    const zama = await zamaSepolia((hre.network.config as HttpNetworkConfig).url);
     const at = await gameAddress(hre);
     const game = await ethers.getContractAt("HeistCity", at);
     const head = (await ethers.provider.getBlockNumber()) - 3; // public RPCs lag a block or two
@@ -181,7 +181,7 @@ task("heist:night-shift", "Resolve and finalize heists left half done")
           await new Promise((r) => setTimeout(r, 3000));
         }
       })();
-      const res = await fhevm.publicDecrypt(handles);
+      const res = await decryptPublic(zama, handles);
       const tx = await game.finalize(player, res.abiEncodedClearValues, res.decryptionProof);
       await tx.wait();
       console.log(`  ${player}: finalize ${tx.hash}`);

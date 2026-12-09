@@ -33,8 +33,8 @@ The run prints the worst HCU seen per transaction:
 
 ## On Sepolia: one real round
 
-`npx hardhat test --network sepolia test/HeistCitySepolia.ts` plays a round against the deployed contracts: real input
-proofs, user decryption through the Zama relayer, `resolve`, the KMS public decryption, `finalize`, and the HeistGold
+`npx hardhat test --network sepolia test/HeistCitySepolia.ts` plays a round against the deployed contracts through the
+Zama SDK (`@zama-fhe/sdk`): real input proofs, user decryption with a permit, `resolve`, the KMS public decryption, `finalize`, and the HeistGold
 payout decrypted for the player. `npx hardhat --network sepolia heist:verify --player <address>` then recomputes the
 round from its revealed secrets ([VERIFICATION.md](VERIFICATION.md)).
 
@@ -54,5 +54,7 @@ round from its revealed secrets ([VERIFICATION.md](VERIFICATION.md)).
 
 - `frontend/e2e/connect.mjs <url> [seconds]`: a fresh Chrome profile clicks Play onchain and stamps every step until
   the city is sealed onchain. Measured: in the city 0.3 s after the click, sealed at 21.4 s.
+- `frontend/e2e/round.mjs <url>`: a fresh Chrome plays a whole onchain round: a scan, a tip and a safe guess in
+  flight together, a plan, the getaway, and the result screen's verification (exits non-zero if it doesn't match).
 - `video/take.mjs onchain`: plays a whole heist on Sepolia like a player (scans placed to split the suspects, a
   minimax safe cracker, a route around the risky cells) and records each moment.

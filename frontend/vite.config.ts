@@ -40,7 +40,7 @@ export default defineConfig({
   server: { headers: isolation },
   preview: { headers: isolation },
   // the relayer SDK loads its WASM and worker next to itself with import.meta.url
-  optimizeDeps: { exclude: ['@zama-fhe/relayer-sdk'] },
+  optimizeDeps: { exclude: ['@zama-fhe/sdk', '@fhevm/sdk'] },
   worker: { format: 'es' },
   build: { chunkSizeWarningLimit: 1600, target: 'es2022' },
 });

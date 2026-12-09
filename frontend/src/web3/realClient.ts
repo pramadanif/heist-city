@@ -2,8 +2,8 @@
 // player through the Zama relayer. Same HeistClient interface as the mock, so the game itself does not change.
 // Waiting steps carry a `wait` promise; the stepper shows them live and the game clock stops while they run.
 import { Contract, Wallet, type Signer, type TransactionReceipt } from 'ethers';
-import { dropRpc, rpcNow, rpcUrl } from './rpc';
-import type { FhevmInstance } from '@zama-fhe/relayer-sdk/web';
+import { dropRpc, rpc, rpcNow, rpcUrl } from './rpc';
+import type { ZamaSDK } from '@zama-fhe/sdk';
 import deployment from './deployment.json';
 import { short, type HeistClient, type Revealed, type Step, type StepRunner, type Tx } from './heistClient';
 import { resolveOutcome, type Heat, type Intel, type Outcome } from '../game/logic';
@@ -20,34 +20,56 @@ const PAD = 255;
 const NO_ROADBLOCK = 254;
 const KIND = { bartender: 0, cabbie: 1, kid: 2 } as const;
 
-let sdk: Promise<FhevmInstance> | null = null;
-/** Seconds one `createInstance` may take before the client blames the RPC and tries the next one. */
+/** The Zama SDK's browser pieces, loaded once per page (code-split: Practice never downloads them). */
+type ZamaLib = {
+  ZamaSDK: typeof import('@zama-fhe/sdk').ZamaSDK;
+  web: typeof import('@zama-fhe/sdk/web').web;
+  createConfig: typeof import('@zama-fhe/sdk/ethers').createConfig;
+  sepolia: typeof import('@zama-fhe/sdk/chains').sepolia;
+};
+let lib: Promise<ZamaLib> | null = null;
+/** Seconds the SDK may take to set up (protocol keys, WASM) before the client blames the RPC and tries the next one. */
 const SETUP_DEADLINE = 40_000;
+
+/** A Zama SDK bound to a signer, reading the chain through the RPC in use. */
+async function zamaFor(signer: Signer): Promise<ZamaSDK> {
+  return withZama(await loadFhevm(), signer);
+}
+
 /**
- * Load the WASM and the network keys once per page. The title screen starts this in the background once the city
- * has loaded, so "Play onchain" usually finds it done.
+ * Load the Zama SDK and warm up its decryption backend (protocol context and WASM) once per page. The title screen
+ * starts this in the background once the city has loaded, so "Play onchain" usually finds it done.
  */
-export function loadFhevm(): Promise<FhevmInstance> {
-  sdk ??= (async () => {
-    const { initSDK, createInstance, SepoliaConfig } = await import('@zama-fhe/relayer-sdk/web');
-    await initSDK();
-    // relayer SDK 0.4.1 drops the key download now and then ("Impossible to fetch public key"), and a stalled RPC
-    // can hold it for minutes: give each try a deadline, and move to another RPC when one fails
+export function loadFhevm(): Promise<ZamaLib> {
+  lib ??= (async () => {
+    const [core, web, ethers, chains] = await Promise.all([
+      import('@zama-fhe/sdk'), import('@zama-fhe/sdk/web'), import('@zama-fhe/sdk/ethers'), import('@zama-fhe/sdk/chains'),
+    ]);
+    const z: ZamaLib = { ZamaSDK: core.ZamaSDK, web: web.web, createConfig: ethers.createConfig, sepolia: chains.sepolia };
+    // a stalled RPC can hold the setup for minutes: give each try a deadline, and move to another RPC when one fails
     for (let i = 0; ; i++) {
-      const network = await rpcUrl();
       try {
-        return await Promise.race([
-          createInstance({ ...SepoliaConfig, network }),
-          sleep(SETUP_DEADLINE).then(() => { throw new Error(`setup through ${network} took too long`); }),
+        // a throwaway key, never funded or used to sign: it only lets the SDK read the chain while it sets up
+        const warm = await withZama(z, Wallet.createRandom().connect(await rpc()));
+        await Promise.race([
+          warm.permits.hasPermit([GAME_ADDRESS as `0x${string}`]), // initializes the backend without asking for a signature
+          sleep(SETUP_DEADLINE).then(() => { throw new Error('the Zama SDK setup took too long'); }),
         ]);
+        warm.terminate();
+        return z;
       } catch (e) {
         if (i >= 4) throw e;
         await dropRpc();
       }
     }
   })();
-  sdk.catch(() => { sdk = null; });
-  return sdk;
+  lib.catch(() => { lib = null; });
+  return lib;
+}
+
+async function withZama(z: ZamaLib, signer: Signer): Promise<ZamaSDK> {
+  const chain = { ...z.sepolia, network: await rpcUrl() };
+  return new z.ZamaSDK(z.createConfig({ chains: [chain], relayers: { [chain.id]: z.web() }, signer: signer as never }));
 }
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -65,7 +87,14 @@ export class RealHeistClient implements HeistClient {
   readonly game: Contract;
   readonly reader: Contract;
   readonly lootReader: Contract;
-  #auth: Promise<{ publicKey: string; privateKey: string; signature: string; start: number; days: number }> | null = null;
+  #auth: Promise<void> | null = null;
+  #zama: Promise<ZamaSDK> | null = null;
+  /** This player's Zama SDK: encryption, their decryption permit and decryption. */
+  #sdk() {
+    this.#zama ??= zamaFor(this.signer);
+    this.#zama.catch(() => { this.#zama = null; });
+    return this.#zama;
+  }
   #sightings = 0;
 
   private readonly signer: Signer;
@@ -140,13 +169,13 @@ export class RealHeistClient implements HeistClient {
     const phase = Number(await retry(() => this.reader.phaseOf(this.player) as Promise<bigint>));
     if (phase === 2) await this.#send('resolve(player)', 'finishing your last round first', o => this.game.resolve(this.player, o));
     if (phase === 2 || phase === 3) {
-      const fhe = await loadFhevm();
+      const zama = await this.#sdk();
       const handles = [...(await retry(async () => {
         const h = await this.reader.outcomeHandles(this.player) as string[];
         if (h.some(x => /^0x0+$/.test(x))) throw new Error('not resolved yet on this node');
         return h;
       }))];
-      const res = await retry(() => fhe.publicDecrypt(handles));
+      const res = await retry(() => zama.decryption.decryptPublicValues(handles as `0x${string}`[]));
       await this.#send('finalize(cleartexts, proof)', 'your last round, checked and closed', o => this.game.finalize(this.player, res.abiEncodedClearValues, res.decryptionProof, o));
     }
   }
@@ -168,40 +197,31 @@ export class RealHeistClient implements HeistClient {
   }
 
   async #encrypt(values: number[]) {
-    const fhe = await loadFhevm();
+    const zama = await this.#sdk();
     // the input proof comes from the relayer, which drops a connection now and then
-    return retry(() => {
-      const input = fhe.createEncryptedInput(GAME_ADDRESS, this.player);
-      for (const v of values) input.add8(v);
-      return input.encrypt();
-    }, 5, 3000);
+    const r = await retry(() => zama.encrypt({
+      values: values.map(v => ({ type: 'euint8' as const, value: BigInt(v) })),
+      contractAddress: GAME_ADDRESS as `0x${string}`, userAddress: this.player as `0x${string}`,
+    }), 5, 3000);
+    return { handles: [...r.encryptedValues] as string[], inputProof: r.inputProof };
   }
 
   /** One EIP-712 signature per session lets the relayer decrypt this player's answers and gold, for these contracts only. */
   #permit() {
     this.#auth ??= (async () => {
-      const fhe = await loadFhevm();
-      const { publicKey, privateKey } = fhe.generateKeypair();
-      const start = Math.floor(Date.now() / 1000), days = 1;
-      const eip = fhe.createEIP712(publicKey, [GAME_ADDRESS, LOOT_ADDRESS], start, days);
-      const signature = await this.signer.signTypedData(
-        eip.domain as never,
-        { UserDecryptRequestVerification: eip.types.UserDecryptRequestVerification } as never,
-        eip.message as never,
-      );
-      return { publicKey, privateKey, signature: signature.replace(/^0x/, ''), start, days };
+      const zama = await this.#sdk();
+      await zama.permits.grantPermit([GAME_ADDRESS, LOOT_ADDRESS] as `0x${string}`[]);
     })();
     this.#auth.catch(() => { this.#auth = null; });
     return this.#auth;
   }
 
   async #decrypt(handles: string[], contractAddress = GAME_ADDRESS): Promise<Record<string, bigint | boolean | string>> {
-    const fhe = await loadFhevm();
-    const a = await this.#permit();
+    const zama = await this.#sdk();
+    await this.#permit();
     // the ACL grant reaches the gateway a few blocks after the transaction; until then the relayer says no
-    return retry(() => fhe.userDecrypt(
-      handles.map(handle => ({ handle, contractAddress })),
-      a.privateKey, a.publicKey, a.signature, [GAME_ADDRESS, LOOT_ADDRESS], this.player, a.start, a.days,
+    return retry(() => zama.decryption.decryptValues(
+      handles.map(h => ({ encryptedValue: h as `0x${string}`, contractAddress: contractAddress as `0x${string}` })),
     ) as Promise<Record<string, bigint | boolean | string>>);
   }
 
@@ -302,9 +322,9 @@ export class RealHeistClient implements HeistClient {
         block = (await this.#send('resolve(player)', 'route × roadblocks, target × gold, all on ciphertext', o => this.game.resolve(this.player, o))).blockNumber;
       } },
       { l: 'Zama KMS decrypting the outcome', d: 'public decryption, signed by the KMS', wait: async () => {
-        const fhe = await loadFhevm();
+        const zama = await this.#sdk();
         const handles = [...(await this.#read<string[]>('outcomeHandles', [this.player], block))];
-        const res = await retry(() => fhe.publicDecrypt(handles));
+        const res = await retry(() => zama.decryption.decryptPublicValues(handles as `0x${string}`[]));
         const rc = await this.#send('finalize(cleartexts, proof)', 'FHE.checkSignatures', o => this.game.finalize(this.player, res.abiEncodedClearValues, res.decryptionProof, o));
         const [success, caught, caughtAt, gold] = await this.#read<[boolean, boolean, bigint, bigint]>('finalOutcome', [this.player], rc.blockNumber);
         out = { success, caught, caughtAt: Number(caughtAt), gold: Number(gold) };
@@ -322,9 +342,9 @@ export class RealHeistClient implements HeistClient {
     ]);
     const o = out!;
     // every secret of the round is public now: read the roadblocks to show (and re-check) the result
-    const fhe = await loadFhevm();
+    const zama = await this.#sdk();
     const [, , , openedH] = await this.#read<[string, string[], string, string]>('planHandles', [this.player], block);
-    const res = await retry(() => fhe.publicDecrypt([...this.handles.roadblocks, openedH]));
+    const res = await retry(() => zama.decryption.decryptPublicValues([...this.handles.roadblocks, openedH] as `0x${string}`[]));
     const roadblocks = this.handles.roadblocks.map(h => Number(res.clearValues[h as `0x${string}`])).filter(b => b !== NO_ROADBLOCK);
     const opened = res.clearValues[openedH as `0x${string}`] === true;
     const outcome: Outcome = o.success ? 'escape' : o.caught ? 'busted' : 'empty';

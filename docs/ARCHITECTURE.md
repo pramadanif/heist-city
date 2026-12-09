@@ -72,7 +72,7 @@ and transfers are confidential; only HeistCity can mint.
 `frontend/src/web3/realClient.ts` implements the same `HeistClient` interface as the practice client, so the game code
 does not know which one it runs on.
 
-- **Inputs** (a scan cell, a guess, the plan) are encrypted in the browser with the relayer SDK and sent with their
+- **Inputs** (a scan cell, a guess, the plan) are encrypted in the browser with the Zama SDK (`@zama-fhe/sdk`) and sent with their
   input proof.
 - **Answers** are decrypted for the player through the relayer with one EIP-712 permit per session, covering both
   contracts.

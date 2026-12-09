@@ -35,7 +35,9 @@ got away.
 | 6 | Press **Verify this round** on the result screen. | Every secret of the round is now public; your browser recomputes the result. A getaway pays a haul in HeistGold that only you can read. | instant |
 
 The game clock (5:00) stops while the city computes, and scans, tips and guesses can be in flight at the same time.
-**Practice** plays the same rules offline, without the chain.
+**Practice** plays the same rules offline, without the chain. New to it? **Tutorial** walks one guided heist (you open
+the bank safe yourself), and **How to play** (or **H** in the city) acts every rule out in six short animated scenes:
+the police see that you scanned, never the answer.
 
 ## A heist, end to end
 

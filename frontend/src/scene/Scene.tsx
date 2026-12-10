@@ -4,7 +4,7 @@ import { Environment, PerformanceMonitor, Stars } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import { ambience } from '../game/ambience';
-import { Bloom, EffectComposer, HueSaturation, N8AO, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, HueSaturation, SMAA, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
 import { useGame } from '../game/store';
@@ -177,9 +177,9 @@ export function Scene() {
         <ReadySignal />
         <AudioDirector />
       </Suspense>
+      {/* no N8AO on High: with this camera's depth range it drew an upside-down copy of the street into the road */}
       {quality === 'high' ? (
         <EffectComposer multisampling={0} enableNormalPass={false}>
-          <N8AO aoRadius={2} distanceFalloff={1.2} intensity={1.6} halfRes quality="performance" />
           <SMAA />
           <Bloom mipmapBlur intensity={0.3} luminanceThreshold={1.3} luminanceSmoothing={0.2} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />

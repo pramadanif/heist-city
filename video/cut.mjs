@@ -42,7 +42,7 @@ function splitCue(text) {
   return [...splitCue(text.slice(0, best)), ...splitCue(text.slice(best + 1))];
 }
 /** The words a judge should catch even with the sound off. */
-const KEYS = ['on ciphertext', 'Not one answer.', 'never decrypted', 'encrypted randomness', 'startSolo', 'HeistGold', 'ERC-7984',
+const KEYS = ['Never what I learned.', 'never decrypted.', 'Nothing leaks.', 'Only I see how much.', 'on ciphertext', 'Not one answer.', 'never decrypted', 'encrypted randomness', 'startSolo', 'HeistGold', 'ERC-7984',
   'only I see how much', 'only I can decrypt', 'same gas', 'caught onchain', 'verified on Sepolia', "Zama's FHE", 'resolve', 'finalize', 'No wallet needed.'];
 const highlight = s => KEYS.reduce((a, k) => a.replace(k, `<b>${k}</b>`), s);
 /** Two balanced lines: break at the space nearest the middle, preferring one right after punctuation. */
@@ -95,7 +95,7 @@ const W = 1920, H = 1080, FPS = 60;
 const norm = `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,fps=${FPS},format=yuv420p`;
 const enc = ['-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-r', String(FPS), '-an'];
 let n = 0, t = 0;
-const segs = [], cues = [];
+const segs = [], cues = [], shotsAt = [], beatsAt = [], callouts = [];
 const stills = Object.entries(CARDS).map(([k, html]) => ({ file: resolve(out, 'png', `card-${k}.png`), html: `<div style="position:absolute;inset:0;background:#070a12"></div>${html}` }));
 await renderStills(stills); // the cards first: the segments below are cut from them
 stills.length = 0;
@@ -133,8 +133,12 @@ for (const beat of EDL) {
       ff('-ss', String(from), '-i', src, '-t', String(s.dur * (s.speed ?? 1)), '-vf', vf, '-t', String(s.dur), ...enc, f);
     }
     segs.push(f);
+    shotsAt.push({ s, a: t, b: t + s.dur });
+    for (const c of s.callouts ?? []) callouts.push({ ...c, from: t + (c.at ?? 0), to: t + Math.min(s.dur, (c.at ?? 0) + (c.dur ?? s.dur)) });
     t += s.dur;
   }
+  if (beat.chapter) callouts.push({ kind: 'chapter', ...beat.chapter, from: start + (beat.chapter.at ?? 0.15), to: start + (beat.chapter.at ?? 0.15) + (beat.chapter.dur ?? 3.4) });
+  beatsAt.push({ music: beat.music === undefined ? beatsAt.at(-1)?.music : beat.music, a: start, b: t });
   // a shot with "say" owns those lines: they start just after it starts and end before the next "say" shot begins,
   // so a sentence never runs into a scene it doesn't describe. Without "say", the beat's lines share the beat.
   if (beat.shots.some(s => s.say)) {
@@ -148,52 +152,90 @@ for (const beat of EDL) {
 }
 cues.forEach((q, i) => { if (q.to - q.from < 1.2) console.warn(`  subtitle ${i + 1} is on screen only ${(q.to - q.from).toFixed(2)}s: "${q.text}"`); });
 
-// subtitles as PNGs: the clean ones for the pitch, and a dubbing guide with a track to follow and the next line
+// subtitles as PNGs, laid over the cut
 const PNG = (kind, i) => resolve(out, 'png', `${kind}-${String(i).padStart(3, '0')}.png`);
-const subHtml = (q, guide, next) => `<div class="subwrap${q.top ? ' top' : ''}">
-  ${q.tag && q.first ? `<div class="tag"><span>${q.tag}</span>${q.code ? `<code>${q.code}</code>` : ''}</div>` : ''}
+const subHtml = q => `<div class="subwrap${q.top ? ' top' : ''}">
   <div class="sub" id="sub">${twoLines(q.text)}</div>
-  ${guide ? `<div class="track" id="track"></div>` : ''}</div>
-  ${guide && next ? `<div class="next${q.top ? ' low' : ''}"><small>Next</small>${next.text}</div>` : ''}`;
+</div>`;
 cues.forEach((q, i) => {
-  stills.push({ file: PNG('sub', i), html: subHtml(q, false) });
-  stills.push({ file: PNG('guide', i), html: subHtml(q, true, cues[i + 1]), rect: '#track' });
+  stills.push({ file: PNG('sub', i), html: subHtml(q) });
 });
-const rects = await renderStills(stills);
-stills.forEach(st => st.rect && (st.box = rects[st.file]));
-await renderStills([{ file: resolve(out, 'png', 'marker.png'), html: '<div style="width:22px;height:22px;margin:0;background:#ffcf4a;transform:rotate(45deg) scale(.7);box-shadow:0 0 12px #ffcf4a"></div>' }], { width: 22, height: 22 });
+/** Callouts: the hook, chapter titles, and "the police see / only you see" cards. */
+const calloutHtml = c => {
+  if (c.kind === 'hook') return `<div class="hookwrap">${c.lines.map((l, i) => `<h1${i ? ' class="y"' : ''}>${l}</h1>`).join('')}${c.sub ? `<p>${c.sub}</p>` : ''}</div>`;
+  if (c.kind === 'chapter') return `<div class="chap"><small>${c.n}</small><h3>${c.title}</h3>${c.code ? `<code>${c.code}</code>` : ''}${c.line ? `<p>${c.line}</p>` : ''}</div>`;
+  if (c.kind === 'see') return `<div class="see${c.left ? ' left' : ''}"><div class="pol"><small>The police see</small>${c.police}</div><div class="you"><small>Only you see</small>${c.you}</div></div>`;
+  if (c.kind === 'label') return `<div class="label" style="left:${c.x}px;top:${c.y}px">${c.text}</div>`;
+  throw new Error('callout kind ' + c.kind);
+};
+callouts.forEach((c, i) => stills.push({ file: c.png = resolve(out, 'png', `call-${String(i).padStart(3, '0')}.png`), html: calloutHtml(c) }));
+await renderStills(stills);
 
 writeFileSync(join(out, 'concat.txt'), segs.map(f => `file '${resolve(f)}'`).join('\n'));
 ff('-f', 'concat', '-safe', '0', '-i', join(out, 'concat.txt'), '-c', 'copy', join(out, 'base.mp4'));
 
-/** Lay every subtitle over the base cut, each fading in and out; the guide adds a marker sliding along its track. */
+// ------------------------------------------------------------------ sound
+// The game's own music and effects (frontend/public/audio, licences there), laid under the cut: music per beat,
+// the night-city ambience under the footage, and each shot's effects at their moments. Kept low enough to talk over.
+const AUDIO = resolve('../frontend/public/audio');
+const audioFile = name => ['sfx', 'music'].flatMap(d => [`${d}/${name}.mp3`, `${d}/${name}.wav`]).map(f => join(AUDIO, f)).find(existsSync);
+const MUSIC_VOL = { title_theme: 0.2, briefing: 0.3, explore_loop: 0.17, heist_action: 0.24 };
+function mixAudio(file) {
+  const ins = [], chains = [];
+  const add = (name, at, dur, { vol = 1, loop = false, fin = 0.01, fout = 0.05, from = 0 } = {}) => {
+    const f = audioFile(name);
+    if (!f) { console.warn(`  no sound "${name}"`); return; }
+    const k = chains.length; // one input per chain
+    ins.push(...(loop ? ['-stream_loop', '-1'] : []), '-i', f);
+    const ms = Math.round(at * 1000);
+    chains.push(`[${k}:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=start=${from}:duration=${dur.toFixed(3)},asetpts=PTS-STARTPTS,` +
+      `volume=${vol},afade=t=in:d=${fin},afade=t=out:st=${Math.max(0, dur - fout).toFixed(3)}:d=${fout},adelay=delays=${ms}:all=1[a${k}]`);
+  };
+  // music: one region per run of beats with the same track, overlapping the next by a second for a crossfade
+  const runs = [];
+  for (const b of beatsAt) { if (runs.at(-1)?.music === b.music) runs.at(-1).b = b.b; else runs.push({ ...b }); }
+  runs.forEach((r, i) => {
+    if (!r.music) return;
+    const last = i === runs.length - 1, dur = r.b - r.a + (last ? 0 : 1.2);
+    add(r.music, r.a, dur, { vol: MUSIC_VOL[r.music] ?? 0.2, loop: true, fin: r.a < 0.1 ? 0.4 : 1.2, fout: last ? 1.5 : 1.4 });
+  });
+  // ambience under every run of footage (not the cards)
+  let amb = null;
+  const flushAmb = () => { if (amb) add('city_night_ambience_loop', amb.a, amb.b - amb.a, { vol: 0.32, loop: true, fin: 0.6, fout: 0.6 }); amb = null; };
+  for (const x of shotsAt) {
+    if (x.s.card || x.s.quiet) { flushAmb(); if (x.s.card) add('whoosh', Math.max(0, x.a - 0.15), 1, { vol: 0.35 }); continue; }
+    if (amb) amb.b = x.b; else amb = { a: x.a, b: x.b };
+  }
+  flushAmb();
+  // effects: [name, seconds into the shot, volume?, seconds long?, looped?]
+  for (const x of shotsAt) for (const [name, at, vol = 0.7, len = 6, loop = false] of x.s.sfx ?? []) add(name, x.a + at, Math.min(len, t - x.a - at), { vol, loop, fout: loop ? 1 : 0.3, fin: loop ? 0.6 : 0.01 });
+  const graph = chains.join(';') + `;${chains.map((_, k) => `[a${k}]`).join('')}amix=inputs=${chains.length}:normalize=0:dropout_transition=0,` +
+    `alimiter=limit=0.7:level=false,afade=t=out:st=${(t - 0.8).toFixed(2)}:d=0.8,atrim=duration=${t.toFixed(3)}[out]`;
+  ff(...ins, '-filter_complex', graph, '-map', '[out]', '-ar', '48000', '-c:a', 'pcm_s16le', file);
+}
+const bed = join(out, 'sound.wav'); // the mix, muxed into the pitch
+mixAudio(bed);
+
+/** Lay the callouts and every subtitle over the base cut, each fading in and out. */
 function burn(kind, file) {
   const inputs = ['-i', join(out, 'base.mp4')];
+  const layers = [...callouts.map(c => ({ ...c, fade: 0.3 })), ...cues.map((q, i) => ({ from: q.from, to: q.to, png: PNG(kind, i), fade: 0.14 }))];
   let graph = '', last = '0:v';
-  cues.forEach((q, i) => {
+  layers.forEach((q, i) => {
     const d = q.to - q.from;
-    inputs.push('-loop', '1', '-framerate', String(FPS), '-t', d.toFixed(3), '-i', PNG(kind, i));
-    graph += `[${i + 1}:v]format=rgba,fade=t=in:st=0:d=0.14:alpha=1,fade=t=out:st=${(d - 0.14).toFixed(3)}:d=0.14:alpha=1,setpts=PTS-STARTPTS+${q.from.toFixed(3)}/TB[s${i}];`;
+    inputs.push('-loop', '1', '-framerate', String(FPS), '-t', d.toFixed(3), '-i', q.png);
+    graph += `[${i + 1}:v]format=rgba,fade=t=in:st=0:d=${q.fade}:alpha=1,fade=t=out:st=${(d - q.fade).toFixed(3)}:d=${q.fade}:alpha=1,setpts=PTS-STARTPTS+${q.from.toFixed(3)}/TB[s${i}];`;
     graph += `[${last}][s${i}]overlay=0:0:eof_action=pass:enable='between(t,${q.from.toFixed(3)},${q.to.toFixed(3)})'[v${i}];`;
     last = `v${i}`;
   });
-  if (kind === 'guide') {
-    inputs.push('-loop', '1', '-framerate', String(FPS), '-i', resolve(out, 'png', 'marker.png'));
-    const m = cues.length + 1;
-    graph += `[${m}:v]format=rgba,split=${cues.length}${cues.map((_, i) => `[m${i}]`).join('')};`;
-    cues.forEach((q, i) => {
-      const b = stills.find(st => st.file === PNG('guide', i)).box;
-      const x = `${b.x - 11}+(t-${q.from.toFixed(3)})/${(q.to - q.from).toFixed(3)}*${b.width}`;
-      graph += `[${last}][m${i}]overlay=x='${x}':y=${Math.round(b.y + b.height / 2 - 11)}:enable='between(t,${q.from.toFixed(3)},${q.to.toFixed(3)})'[g${i}];`;
-      last = `g${i}`;
-    });
-  }
   graph += `[${last}]fade=t=in:st=0:d=0.6,fade=t=out:st=${(t - 0.8).toFixed(2)}:d=0.8[out]`;
-  ff(...inputs, '-filter_complex', graph, '-map', '[out]', '-t', t.toFixed(3), '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file);
+  const a = inputs.filter(x => x === '-i').length;
+  inputs.push('-i', bed);
+  ff(...inputs, '-filter_complex', graph, '-map', '[out]', '-map', `${a}:a`, '-t', t.toFixed(3), '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', file);
 }
 const final = join(root, 'pitch.mp4');
 burn('sub', final);
-burn('guide', join(root, 'pitch-dub-guide.mp4'));
 
 // the same narration as an .srt and a dubbing script
 const ts = s => { const ms = Math.round(s * 1000), h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sec = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };

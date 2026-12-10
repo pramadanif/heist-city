@@ -43,6 +43,27 @@ export const HEAD = `<meta charset="utf-8">
   .note { margin: 26px 0 0; font: 500 28px 'Barlow Condensed'; color: rgba(255, 255, 255, .7); }
   table.tx { font-size: 26px; } table.tx td { padding: 7px 0; }
   .card td { padding: 12px 0; }
+  /* the hook: a big headline over the opening shot, a soft dark wash on its side so it reads over any frame */
+  .hookwrap { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 0 60px 120px;
+    background: linear-gradient(90deg, rgba(4, 6, 12, .8) 0%, rgba(4, 6, 12, .5) 42%, rgba(4, 6, 12, 0) 72%); }
+  .hookwrap h1 { margin: 0; font: 400 124px/0.95 'Bebas Neue'; letter-spacing: .01em; text-shadow: 0 4px 24px rgba(0, 0, 0, .6); }
+  .hookwrap p { margin: 26px 0 0; font: 600 38px 'Barlow Condensed'; color: rgba(255, 255, 255, .86); }
+  /* chapter title: where we are in the round, and the contract call behind it */
+  .chap { position: absolute; left: 56px; top: 280px; padding: 16px 34px 18px 22px; border-left: 6px solid #ffcf4a;
+    background: linear-gradient(90deg, rgba(5, 7, 12, .9), rgba(5, 7, 12, .7) 75%, rgba(5, 7, 12, 0)); }
+  .chap small { display: block; font: 700 22px 'Barlow Condensed'; letter-spacing: .22em; text-transform: uppercase; color: #ffcf4a; }
+  .chap h3 { margin: 2px 0 6px; font: 400 80px/1 'Bebas Neue'; letter-spacing: .015em; }
+  .chap code { font: 400 24px 'JetBrains Mono'; color: #9ec5ff; }
+  .chap p { margin: 10px 0 0; max-width: 560px; font: 500 28px/1.25 'Barlow Condensed'; color: rgba(255, 255, 255, .85); }
+  /* what the police see next to what only the player sees: the whole point of FHE, in two rows */
+  .see { position: absolute; right: 56px; top: 300px; width: 470px; border-radius: 6px; overflow: hidden; background: rgba(5, 7, 12, .88);
+    box-shadow: 0 10px 40px rgba(0, 0, 0, .5); font: 600 34px/1.15 'Barlow Condensed'; }
+  .see.left { right: auto; left: 56px; }
+  .see > div { padding: 14px 22px 16px; }
+  .see small { display: block; margin-bottom: 4px; font: 700 18px 'Barlow Condensed'; letter-spacing: .2em; text-transform: uppercase; }
+  .see .pol { border-left: 6px solid #ff7a66; } .see .pol small { color: #ff9a8a; }
+  .see .you { border-left: 6px solid #ffcf4a; background: rgba(255, 207, 74, .08); } .see .you small { color: #ffcf4a; }
+  .label { position: absolute; padding: 6px 14px; border-radius: 4px; background: #ffcf4a; color: #0a0d14; font: 700 26px 'Barlow Condensed'; letter-spacing: .04em; }
   .foot { position: absolute; left: 140px; right: 140px; bottom: 70px; font: 500 26px 'Barlow Condensed'; color: rgba(255, 255, 255, .62); }
 </style>`;
 

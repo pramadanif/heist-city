@@ -2,7 +2,8 @@
 // clip in work/<take>/clips. Chain waits are never recorded, so they are cut, not sped up.
 //   node take.mjs [onchain|practice] [take-name]      (dev server on :5180, FUEL_KEY set for onchain)
 import { launch, record, film, encode, sleep } from './rec.mjs';
-import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
+import { installPilot } from './pilot.mjs';
+import { mkdirSync, writeFileSync, appendFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 const mode = process.argv[2] ?? 'practice';
@@ -84,15 +85,18 @@ await page.evaluate(async () => {
       const cand = window.__dir.candidates();
       let best = null;
       for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-        if (g().pings.some(p => p.r === r && p.c === c)) continue;
+        if (g().pings.some(p => p.r === r && p.c === c) || world.PLAZA.has(`${r}-${c}`)) continue; // the Étoile has no street to park on
         const near = cand.filter(i => logic.manh(r, c, world.VAULTS[i].r, world.VAULTS[i].c) <= logic.NEAR_BLOCKS).length;
-        const worst = Math.max(near, cand.length - near);
-        if (!best || worst < best.worst) best = { r, c, worst };
+        const worst = Math.max(near, cand.length - near), dist = Math.hypot(c * world.CELL + 15 - rt.cx, r * world.CELL + 15 - rt.cz);
+        if (!best || worst < best.worst || (worst === best.worst && dist < best.dist)) best = { r, c, worst, dist };
       }
       return best;
     },
     /** stand on the street at a cell's north-west corner, facing south along the street */
     goCell(r, c) { put(c * world.CELL + 2, r * world.CELL + 2, 0); },
+    cellCenter: (r, c) => world.cellCenter(r, c),
+    informantSpot(id) { const i = world.INFORMANTS.find(x => x.id === id); return { x: i.x + Math.sin(i.heading) * 2.2, z: i.z + Math.cos(i.heading) * 2.2, face: i.heading + Math.PI }; },
+    safeSpot(vi) { const v = world.VAULTS[vi], d = obj.vaultDoor(v), c = world.cellCenter(v.r, v.c); return { x: d.x, z: d.z, face: Math.atan2(c.x - d.x, c.z - d.z) }; },
     goInformant(id) { const i = world.INFORMANTS.find(x => x.id === id); put(i.x + Math.sin(i.heading) * 2.2, i.z + Math.cos(i.heading) * 2.2, i.heading + Math.PI); },
     goSafe(vi) {
       const v = world.VAULTS[vi], d = obj.vaultDoor(v), c = world.cellCenter(v.r, v.c);
@@ -118,12 +122,24 @@ await page.evaluate(async () => {
     vaultName: vi => world.VAULTS[vi].name,
   };
 });
+await installPilot(page);
 log('helpers ready');
 
 // ------------------------------------------------------------ the take
 
+/** Travel like a player: on foot when it's close, else to the car, drive, park just past the spot and walk back. */
+async function travel(name, spot, note, nearCheck) {
+  await page.evaluate(p => {
+    const rt = window.__rt, P = window.__pilot, on = rt.mode === 'walk' ? { x: rt.px, z: rt.pz } : { x: rt.cx, z: rt.cz };
+    if (rt.mode === 'walk' && Math.hypot(p.x - on.x, p.z - on.z) < 30) P.run({ walk: [p], round: true, face: p.face });
+    else P.run(...(rt.mode === 'walk' ? [{ enterCar: true }] : []), { drive: p, before: -8 }, { exitCar: true }, { walk: [p], round: true, face: p.face });
+  }, spot);
+  await filmShot(name, { until: () => window.__pilot.done, maxFrames: 5000, note });
+  if (!(await state(nearCheck))) { log('travel fell short, placing him at', name); await page.evaluate(p => { const rt = window.__rt; rt.mode = 'walk'; rt.px = p.x; rt.pz = p.z; rt.ph = p.face; rt.camYaw = p.face; }, spot); await sleep(800); }
+}
+
 await sleep(2500);
-await shot('title', { ms: 6000, note: 'title screen, night-time Paris, the Zama screen at the Arc' });
+await shot('title', { ms: 9000, note: 'title screen, night-time Paris, the Zama screen at the Arc' });
 await shot('howto', {
   ms: 12000, note: 'How to play: the scan scene (the police see a scan, never its answer)',
   action: async () => { await click('how to play'); await sleep(300); await page.keyboard.press('Digit2'); },
@@ -136,8 +152,9 @@ await shot('play', {
   action: () => click(mode === 'onchain' ? 'play onchain' : 'practice'),
 });
 await waitFor(() => window.__game.getState().phase === 'explore', 120000, 'into the briefing');
-await filmShot('briefing', { until: () => window.__game.getState().camMode !== 'prologue', maxFrames: process.env.QUICK ? 180 : 5400, note: 'the briefing: Paris, the cargo plane, the Boss' });
+await filmShot('briefing', { until: () => window.__game.getState().camMode !== 'prologue', maxFrames: process.env.QUICK ? 180 : 6600, note: 'the briefing, whole: Paris, the cargo plane, the convoy, the Boss' });
 if (await state(() => window.__game.getState().camMode === 'prologue')) await page.evaluate(() => window.__game.getState().endPrologue());
+await shot('arrive', { ms: 1200, until: () => window.__game.getState().phoneOpen, max: 20000, note: 'the camera drops into the city; startSolo is sent' });
 
 await waitFor(() => window.__game.getState().phoneOpen, 30000, 'phone brief');
 await shot('phone', { ms: 7000, note: 'the Boss texts the job' });
@@ -155,9 +172,8 @@ for (let k = 1; k <= 3; k++) {
   const cand = await state(() => window.__dir.candidates());
   if (cand.length <= 1) break;
   const cell = await state(() => window.__dir.bestScan());
-  await page.evaluate(({ r, c }) => window.__dir.goCell(r, c), cell);
-  await sleep(700);
-  await filmShot(`walk-${k}`, { frames: 150, hold: 'KeyW', note: `walking to the scan spot (${cand.length} targets left)` });
+  await page.evaluate(({ r, c }) => { const p = window.__dir.cellCenter(r, c); window.__pilot.run(...(window.__rt.mode === 'walk' ? [{ enterCar: true }] : []), { drive: p }); }, cell);
+  await filmShot(`drive-${k}`, { until: () => window.__pilot.done, maxFrames: 4000, note: `${k === 1 ? 'to the car, then ' : ''}driving to the scan spot (${cand.length} targets left)` });
   await shot(`scan-${k}`, { ms: 4500, note: 'scan: cell encrypted in the browser, distance computed on ciphertext', action: () => page.keyboard.press('KeyQ') });
   await waitFor(k => window.__game.getState().pings.length >= k && !window.__game.getState().scanning, 600000, `scan ${k} answer`, k);
   await shot(`scan-${k}-answer`, { ms: 4000, note: 'the answer, decrypted for the player alone' });
@@ -165,8 +181,8 @@ for (let k = 1; k <= 3; k++) {
 
 // Margot: east or west
 if ((await state(() => window.__dir.candidates().length)) > 1) {
-  await page.evaluate(() => window.__dir.goInformant('bartender'));
-  await sleep(900);
+  await travel('to-margot', await state(() => window.__dir.informantSpot('bartender')), 'to Margot at the café', () => window.__near?.npc === 'bartender');
+  await sleep(500);
   await page.keyboard.press('KeyE');
   await sleep(500);
   await shot('tip-ask', { ms: 4500, note: 'Margot: is the gold on the east side? (pay 500)', action: async () => { await sleep(1800); await click('pay €500'); } });
@@ -183,8 +199,8 @@ log('candidates', cand, '→ target', target, await state(vi => window.__dir.vau
 let route = await state(vi => window.__dir.route(vi), target);
 const exitIdx = await state(r => window.__dir.exitOfRoute(r), route);
 const tipsBefore = await state(() => window.__game.getState().intel.length);
-await page.evaluate(() => window.__dir.goInformant('kid'));
-await sleep(900);
+await travel('to-pip', await state(() => window.__dir.informantSpot('kid')), 'to Pip by the bank', () => window.__near?.npc === 'kid');
+await sleep(500);
 await page.keyboard.press('KeyE');
 await sleep(500);
 await shot('kid-ask', {
@@ -203,8 +219,8 @@ await shot('casebook', { ms: 5500, note: 'casebook: targets ruled out, and what 
 await page.keyboard.press('KeyC');
 
 // the safe: Mastermind against a code that is never decrypted
-await page.evaluate(vi => window.__dir.goSafe(vi), target);
-await sleep(900);
+await travel('to-safe', await state(vi => window.__dir.safeSpot(vi), target), 'to the safe door', () => window.__near?.vault !== null && window.__near?.vault !== undefined);
+await sleep(500);
 await page.keyboard.press('KeyE');
 await sleep(600);
 for (let k = 1; k <= 7; k++) {
@@ -233,7 +249,7 @@ await filmShot('heist', { until: () => window.__game.getState().resultOpen, maxF
 await shot('result', { ms: 6000, note: 'result, stars, the haul in HeistGold' });
 await shot('verify', { ms: 6500, note: 'Verify this round: every secret revealed, recomputed in the browser', action: () => click('verify this round') });
 
-const out = await state(() => { const g = window.__game.getState(), r = g.revealed; return { outcome: r?.outcome, gold: r?.gold, target: r?.target, haul: r?.haul, bars: r?.bars, txs: g.client.txs.map(t => `${t.fn} ${t.hash}`) }; });
+const out = await state(() => { const g = window.__game.getState(), r = g.revealed; return { outcome: r?.outcome, gold: r?.gold, target: r?.target, haul: r?.haul, bars: r?.bars, pings: g.pings, intel: g.intel, tries: g.lockTries, txs: g.client.txs.map(t => `${t.fn} ${t.hash}`) }; });
 writeFileSync(join(dir, 'round.json'), JSON.stringify(out, null, 1));
 log('round', JSON.stringify(out));
 await browser.close();
@@ -242,5 +258,7 @@ await browser.close();
 for (const id of (await import('node:fs')).readdirSync(join(dir, 'clips')).filter(f => !f.endsWith('.mp4')).sort()) {
   const mp4 = join(dir, 'clips', `${id}.mp4`);
   if (!existsSync(mp4)) encode(join(dir, 'clips', id), mp4);
+  // the frames are only a step on the way: drop them once the clip exists (a take is tens of GB of JPEGs)
+  if (existsSync(mp4)) rmSync(join(dir, 'clips', id), { recursive: true, force: true });
 }
 log('encoded', take);

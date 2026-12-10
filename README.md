@@ -223,7 +223,7 @@ is paused, each step shows live, and you can keep walking.
 | Path | What |
 | --- | --- |
 | [contracts/](contracts) | `HeistCity.sol`, `HeistGold.sol`, 69 Hardhat tests on the FHEVM mock (100% line coverage of both contracts, HCU printed per transaction), a Sepolia end-to-end test, the `heist:verify` task |
-| [frontend/src/game/](frontend/src/game) | the rules, mirrored from the contract and used to re-check a finished round; 41 tests |
+| [frontend/src/game/](frontend/src/game) | the rules, mirrored from the contract and used to re-check a finished round; 42 tests |
 | [frontend/src/web3/](frontend/src/web3) | `RealHeistClient` (Sepolia + Zama relayer), `MockHeistClient` (Practice), the burner wallet |
 | [frontend/api/topup.ts](frontend/api/topup.ts) | "getaway fuel": tops up burner wallets with test ETH, limited per wallet, per IP and per hour |
 | [frontend/e2e/](frontend/e2e) | fresh-browser scripts: `connect.mjs` times "Play onchain" to playing, `round.mjs` plays a whole onchain round to a verified result |
@@ -240,7 +240,7 @@ npx hardhat test --network sepolia test/HeistCitySepolia.ts   # one real round o
 cd ../frontend
 npm install
 npm run dev                                # http://localhost:5173
-npm test                                   # 41 tests
+npm test                                   # 42 tests
 ```
 
 [frontend/.env.example](frontend/.env.example) lists every setting. Without a top-up key, players use their own

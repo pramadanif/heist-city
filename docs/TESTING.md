@@ -38,7 +38,7 @@ Zama SDK (`@zama-fhe/sdk`): real input proofs, user decryption with a permit, `r
 payout decrypted for the player. `npx hardhat --network sepolia heist:verify --player <address>` then recomputes the
 round from its revealed secrets ([VERIFICATION.md](VERIFICATION.md)).
 
-## Frontend: 41 tests
+## Frontend: 42 tests
 
 `cd frontend && npm test`
 

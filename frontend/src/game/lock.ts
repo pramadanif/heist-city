@@ -38,9 +38,18 @@ export const ALL_CODES: Code[] = (() => {
   return out;
 })();
 
-/** How many codes still fit every answer so far: the deduction the player has done, as a number. */
-export function codesLeft(history: Attempt[]): number {
-  let n = 0;
-  for (const code of ALL_CODES) if (history.every(h => { const f = lockFeedback(h.guess, code); return f.exact === h.exact && f.near === h.near; })) n++;
-  return n;
+/** The codes that still fit every answer so far: the deduction the player has done. */
+export function codesFitting(history: Attempt[]): Code[] {
+  return ALL_CODES.filter(code => history.every(h => { const f = lockFeedback(h.guess, code); return f.exact === h.exact && f.near === h.near; }));
+}
+export const codesLeft = (history: Attempt[]) => codesFitting(history).length;
+
+/**
+ * What the answers so far prove, read off the codes that still fit: the digits each wheel can still show, and the
+ * digits that must be in the code or can't be. Only the player's own decrypted answers go in, so nothing leaks.
+ */
+export function lockClues(fits: Code[]) {
+  const slots = Array.from({ length: LOCK.digits }, (_, i) => [...new Set(fits.map(c => c[i]))].sort((a, b) => a - b));
+  const digit = (d: number) => (!fits.length ? 'maybe' : fits.every(c => c.includes(d)) ? 'in' : fits.some(c => c.includes(d)) ? 'maybe' : 'out');
+  return { slots, digit };
 }

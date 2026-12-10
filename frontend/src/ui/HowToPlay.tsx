@@ -117,9 +117,9 @@ function PlanStage({ t }: { t: number }) {
 
 const peg = (k: number) => {
   const f = FEEDBACK[k], p: string[] = [];
-  if (f.exact) p.push(`${f.exact} gold`);
-  if (f.near) p.push(`${f.near} white`);
-  return `${p.join(' + ') || 'no'} dot${f.exact + f.near === 1 ? '' : 's'}`;
+  if (f.exact) p.push(`${f.exact} right place`);
+  if (f.near) p.push(`${f.near} wrong place`);
+  return p.join(' + ') || 'none in the code';
 };
 const meaning = (k: number) => {
   const f = FEEDBACK[k];
@@ -176,11 +176,11 @@ const CHAPTERS: Chapter[] = [
     lead: 'You can only rob a target whose safe you opened. Each guess tells you how close you are.',
     points: [
       `The code has ${LOCK.digits} digits, each 1 to ${LOCK.symbols}. Repeats are allowed.`,
-      <><span className="pegs"><i className="exact" /></span> right digit, right place. <span className="pegs"><i className="near" /></span> right digit, wrong place.</>,
+      <><b className="v-exact">right place</b> a digit is right and where it belongs. <b className="v-near">wrong place</b> a digit is in the code, but elsewhere. An answer never says which digit.</>,
       `${LOCK.tries} tries. Miss them all and the alarm locks that safe for good and adds ${LOCK.alarmRoadblocks} roadblocks.`,
-      'The code stays encrypted onchain, and only you see the dots. Not sure of the target? You can open more than one safe.',
+      'The code stays encrypted onchain, and only you see the answers. Not sure of the target? You can open more than one safe.',
     ],
-    tip: 'After a dot, change one digit at a time. The safe panel counts how many codes still fit.',
+    tip: 'Change one digit at a time. The safe panel dims digits that can\'t be in the code and shows what each wheel can still be.',
   },
   {
     title: 'Plan the getaway', keys: 'M', len: 13, still: 8, Stage: PlanStage,

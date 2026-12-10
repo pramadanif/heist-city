@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_CODES, LOCK, codesLeft, lockFeedback, type Attempt } from './lock';
+import { ALL_CODES, LOCK, codesFitting, codesLeft, lockClues, lockFeedback, type Attempt } from './lock';
 
 describe('the safe', () => {
   it('scores exact and near like Mastermind, counting repeats once', () => {
@@ -45,4 +45,19 @@ describe('the safe', () => {
       expect(t + 1).toBeLessThanOrEqual(LOCK.tries);
     }
   });
+
+  it('works out what the answers prove, without saying which digit scored', () => {
+    // a real round: the code was 3 8 7
+    const code = [3, 8, 7];
+    const tries: Attempt[] = [[1, 1, 2], [3, 4, 5], [4, 6, 7]].map(guess => ({ guess, ...lockFeedback(guess, code) }));
+    const fits = codesFitting(tries), clue = lockClues(fits);
+    expect(fits).toContainEqual(code);
+    expect(fits.length).toBe(codesLeft(tries));
+    // 1 1 2 scored nothing: neither 1 nor 2 can be in the code
+    expect(clue.digit(1)).toBe('out');
+    expect(clue.digit(2)).toBe('out');
+    // every wheel still offers the real digit
+    code.forEach((d, i) => expect(clue.slots[i]).toContain(d));
+  });
 });
+

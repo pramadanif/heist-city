@@ -2,7 +2,8 @@
 // ways a heist can end. Each is a pure function of t (seconds into its loop), so it can be scrubbed and filmed.
 import type { ReactNode } from 'react';
 import { NEAR_BLOCKS, manh } from '../game/logic';
-import { LOCK, lockFeedback, type Code, type Feedback } from '../game/lock';
+import { LOCK, lockFeedback, type Code } from '../game/lock';
+import { Verdict } from './LockCracker';
 import { VAULTS } from '../game/world';
 import {
   Banner, Barrier, Bubble, Building, Chain, CopCar, Getaway, PhoneCard, Person, Scene, Van,
@@ -159,11 +160,6 @@ export const GUESSES: Code[] = [[1, 2, 3], [2, 4, 5], [2, 6, 4]];
 export const FEEDBACK = GUESSES.map(g => lockFeedback(g, CODE));
 export const G0 = 0.6, GSTEP = 3.6;
 const OPEN_AT = G0 + (GUESSES.length - 1) * GSTEP + 2.2;
-function Pegs({ f }: { f: Feedback }) {
-  const pegs = [...Array(f.exact).fill('exact'), ...Array(f.near).fill('near')];
-  while (pegs.length < LOCK.digits) pegs.push('none');
-  return <span className="pegs">{pegs.map((p, i) => <i key={i} className={p} />)}</span>;
-}
 function SafePanel({ t }: { t: number }) {
   const cur = Math.min(GUESSES.length - 1, Math.max(0, Math.floor((t - G0) / GSTEP)));
   const s0 = G0 + cur * GSTEP;
@@ -179,7 +175,7 @@ function SafePanel({ t }: { t: number }) {
       </div>
       <div className="how-status">{open ? 'Safe open!' : checking ? <><i className="spin" /> checking, encrypted…</> : `${LOCK.tries - done} tries left`}</div>
       <div className="how-keys">{Array.from({ length: LOCK.symbols }, (_, i) => <span key={i} className={pressed === i + 1 ? 'down' : ''}>{i + 1}</span>)}</div>
-      <ol className="how-log">{GUESSES.map((g, k) => k < done && <li key={k}><span>{g.join(' ')}</span><Pegs f={FEEDBACK[k]} /></li>)}</ol>
+      <ol className="how-log">{GUESSES.map((g, k) => k < done && <li key={k}><span>{g.join(' ')}</span><Verdict f={FEEDBACK[k]} /></li>)}</ol>
     </div>
   );
 }

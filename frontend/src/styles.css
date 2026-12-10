@@ -783,6 +783,25 @@ kbd { border-radius: 2px; }
 .pegs i.none { background: transparent; border: 1.5px solid rgba(255, 255, 255, .25); }
 .lock-help { font: 600 14px/1.9 var(--cond); color: rgba(255, 255, 255, .8); margin: 0 0 10px; }
 .lock-help i { margin-right: 6px; }
+/* an answer in words: how many digits are in place, how many elsewhere (never which) */
+.verdict { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.verdict b, .lock-help b { padding: 2px 8px; border-radius: 3px; font: 700 13px/1.4 var(--cond); letter-spacing: .04em; white-space: nowrap; }
+.v-exact { background: #ffcf5a; color: #14110a; }
+.v-near { background: #fff; color: #14110a; }
+.v-none { background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .6); }
+.lock-help b { margin-right: 6px; }
+.lock-help { line-height: 2.1; }
+/* what the answers prove: digits each wheel can still be, and keys that can't (or must) be in the code */
+.wheel { position: relative; }
+.wheel .maybe { position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap;
+  font: 600 12px var(--mono); letter-spacing: .02em; color: #9ec5ff; }
+.wheel .maybe.one { color: #ffcf5a; font-size: 14px; }
+.lock-dial { margin-bottom: 18px; }
+.keypad button.out { color: rgba(255, 255, 255, .3); text-decoration: line-through; text-decoration-thickness: 2px; background: rgba(255, 255, 255, .02); }
+.keypad button.in { border-color: #ffcf5a; box-shadow: inset 0 0 0 1px #ffcf5a; }
+.fits { font: 600 13px var(--cond); letter-spacing: .04em; color: rgba(255, 255, 255, .7); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center; }
+.fits button { padding: 2px 8px; font: 400 16px var(--mono); color: #fff; background: rgba(158, 197, 255, .14); border: 1px solid rgba(158, 197, 255, .4); }
+.fits button:hover:not(:disabled) { background: rgba(158, 197, 255, .3); }
 .cb-lock { font: 700 12px var(--cond) !important; letter-spacing: .08em; text-transform: uppercase; color: #ffd27a !important; }
 .cell.vault.shut { opacity: .75; } .cell.vault.opened { box-shadow: inset 0 0 0 2px #ffcf5a; } .cell.vault.sealedv { opacity: .3; }
 .chip.opened { border-color: #ffcf5a; color: #ffcf5a; }

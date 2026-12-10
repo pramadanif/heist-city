@@ -201,7 +201,7 @@ const CHAPTERS: Chapter[] = [
       <><b>Getaway</b>: right target, safe open and no roadblock on your route. You carry off 16 to 79 gold bars. Onchain they are paid in HeistGold, a confidential token only you can read.</>,
       <><b>Wrong door</b>: a clean escape, but the gold was elsewhere or the safe was shut.</>,
       <><b>Busted</b>: your route crossed a roadblock.</>,
-      'Stars: ★ get away · ★★ with the gold · ★★★ with the gold and 2:00 or more left when you commit. Afterwards every secret is public: press Verify to recompute the round yourself.',
+      'Stars: ★ get away · ★★ with the gold · ★★★ with the gold and 2:00 or more left when you commit. Afterwards the gold, the roadblocks and your plan are public: press Verify to recompute the round yourself.',
     ],
   },
 ];

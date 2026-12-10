@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MockHeistClient } from './heistClient';
+import { MockHeistClient, Phase, heistStepsLeft } from './heistClient';
 import { idx } from '../game/world';
 import { LOCK } from '../game/lock';
 
@@ -43,5 +43,14 @@ describe('police reinforcements', () => {
     const alarm = r.roadblocks.slice(-LOCK.alarmRoadblocks);
     // live roadblocks unless 1 2 3 happened to be the code, then slots that block nothing
     expect(alarm.every(b => b < 64) || alarm.every(b => b === MockHeistClient.NO_ROADBLOCK)).toBe(true);
+  });
+});
+
+describe('a heist that failed halfway', () => {
+  it('picks up where the round stands onchain instead of committing again', () => {
+    expect(heistStepsLeft(Phase.Active)).toEqual({ commit: true, resolve: true, finalize: true });
+    expect(heistStepsLeft(Phase.Committed)).toEqual({ commit: false, resolve: true, finalize: true });
+    expect(heistStepsLeft(Phase.Resolved)).toEqual({ commit: false, resolve: false, finalize: true });
+    expect(heistStepsLeft(Phase.Finalized)).toEqual({ commit: false, resolve: false, finalize: false });
   });
 });

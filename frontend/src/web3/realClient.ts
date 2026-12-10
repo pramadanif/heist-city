@@ -5,7 +5,7 @@ import { Contract, Wallet, type Signer, type TransactionReceipt } from 'ethers';
 import { dropRpc, rpc, rpcNow, rpcUrl } from './rpc';
 import type { ZamaSDK } from '@zama-fhe/sdk';
 import deployment from './deployment.json';
-import { short, type HeistClient, type Revealed, type Step, type StepRunner, type Tx } from './heistClient';
+import { heistStepsLeft, short, type HeistClient, type Revealed, type Step, type StepRunner, type Tx } from './heistClient';
 import { resolveOutcome, type Heat, type Intel, type Outcome } from '../game/logic';
 import { EXITS, VAULTS, cname } from '../game/world';
 import { LOCK, type Code, type Feedback } from '../game/lock';
@@ -18,6 +18,8 @@ export const EXPLORER = 'https://sepolia.etherscan.io';
 const GAS_PRICE = 50_000_000n;
 const PAD = 255;
 const NO_ROADBLOCK = 254;
+/** Zama's KMSVerifier on Sepolia (@fhevm/solidity ZamaConfig): checks the KMS signatures on publicly decrypted values. */
+const KMS_VERIFIER = '0xbE0E383937d564D7FF0BC3b46c51f0bF8d5C311A';
 const KIND = { bartender: 0, cabbie: 1, kid: 2 } as const;
 
 /** The Zama SDK's browser pieces, loaded once per page (code-split: Practice never downloads them). */
@@ -124,8 +126,9 @@ export class RealHeistClient implements HeistClient {
     // Scans, tips and guesses run side by side, but they go out one at a time: each takes the next nonce only once
     // the one before it was accepted, so a failed simulation never burns a nonce and two never share one.
     const broadcast = this.#sending.then(async () => {
+      const gasPrice = await this.#gasPrice();
       for (let i = 0; ; i++) {
-        const o: { gasPrice: bigint; nonce?: number } = { gasPrice: GAS_PRICE };
+        const o: { gasPrice: bigint; nonce?: number } = { gasPrice };
         if (this.#ownNonce) o.nonce = this.#nonce ??= await this.#nextNonce();
         try {
           const tx = await call(o);
@@ -148,9 +151,21 @@ export class RealHeistClient implements HeistClient {
     this.#sending = broadcast.catch(() => {});
     const tx = await broadcast;
     this.txs.push({ fn, hash: tx.hash, note });
-    const receipt = await tx.wait();
+    // a transaction that never gets mined must not leave the player watching a spinner with the clock stopped
+    const receipt = await Promise.race([tx.wait(), sleep(240_000).then(() => { throw new Error(`timeout: ${fn} is still waiting to be mined`); })]);
     if (!receipt || receipt.status !== 1) throw new Error(`${fn} failed`);
     return receipt;
+  }
+
+  /** The fixed low price Sepolia usually takes, or a little over the network's price when gas is busy (else nothing gets mined). */
+  #gasAt = 0;
+  #gas = GAS_PRICE;
+  async #gasPrice() {
+    if (Date.now() - this.#gasAt < 30_000) return this.#gas;
+    const fee = await this.reader.runner!.provider!.getFeeData().catch(() => null);
+    this.#gasAt = Date.now();
+    this.#gas = fee?.gasPrice && (fee.gasPrice * 12n) / 10n > GAS_PRICE ? (fee.gasPrice * 12n) / 10n : GAS_PRICE;
+    return this.#gas;
   }
 
   /** Give a contract revert its name (WrongPhase, NoScansLeft…) so the player gets the right message. */
@@ -289,6 +304,8 @@ export class RealHeistClient implements HeistClient {
         f = { exact: Number(out[exact]), near: Number(out[near]) };
       },
       'Checked against the secret code, still encrypted',
+      // the contract adds no roadblock for a guess; only the seventh miss sets off the alarm
+      { l: 'The police saw a guess, never its score', d: `no roadblock for a guess; a ${LOCK.tries}th miss sets off the alarm` },
     ));
     return f;
   }
@@ -311,24 +328,31 @@ export class RealHeistClient implements HeistClient {
     let out: { success: boolean; caught: boolean; caughtAt: number; gold: number } | null = null;
     let haul = 0, bars = 0;
     const padded = [...route, ...Array(8 - route.length).fill(PAD)];
+    // where this round already stands onchain: a retry after a half-finished attempt (the plan committed, then the
+    // relayer or RPC failed) picks up from there instead of sending commitPlan again, which the contract refuses
+    const left = heistStepsLeft(Number(await retry(() => this.reader.phaseOf(this.player) as Promise<bigint>)));
+    const latest = () => retry(() => this.reader.runner!.provider!.getBlockNumber());
     await run('Pulling the heist', [
       { l: 'Encrypting target + route in your browser', d: '9 × externalEuint8, 1 input proof', wait: () => loadFhevm() },
       { l: 'commitPlan() on Sepolia', d: `${route.length} real cells + ${8 - route.length} padding`, wait: async () => {
+        if (!left.commit) return;
         const e = await this.#encrypt([target, ...padded]);
         await this.#send('commitPlan(target, route[8])', `${route.length} real cells + ${8 - route.length} padding`,
           o => this.game.commitPlan(e.handles[0], e.handles.slice(1, 9), e.inputProof, o));
       } },
       { l: 'resolve(): computing on ciphertext', d: 'eq(route[k], roadblock) · eq(target, gold) · select', wait: async () => {
-        block = (await this.#send('resolve(player)', 'route × roadblocks, target × gold, all on ciphertext', o => this.game.resolve(this.player, o))).blockNumber;
+        block = !left.resolve ? await latest()
+          : (await this.#send('resolve(player)', 'route × roadblocks, target × gold, all on ciphertext', o => this.game.resolve(this.player, o))).blockNumber;
       } },
       { l: 'Zama KMS decrypting the outcome', d: 'public decryption, signed by the KMS', wait: async () => {
-        const zama = await this.#sdk();
-        const handles = [...(await this.#read<string[]>('outcomeHandles', [this.player], block))];
-        const res = await retry(() => zama.decryption.decryptPublicValues(handles as `0x${string}`[]));
-        const rc = await this.#send('finalize(cleartexts, proof)', 'FHE.checkSignatures', o => this.game.finalize(this.player, res.abiEncodedClearValues, res.decryptionProof, o));
-        const [success, caught, caughtAt, gold] = await this.#read<[boolean, boolean, bigint, bigint]>('finalOutcome', [this.player], rc.blockNumber);
+        if (left.finalize) {
+          const zama = await this.#sdk();
+          const handles = [...(await this.#read<string[]>('outcomeHandles', [this.player], block))];
+          const res = await retry(() => zama.decryption.decryptPublicValues(handles as `0x${string}`[]));
+          block = (await this.#send('finalize(cleartexts, proof)', 'FHE.checkSignatures', o => this.game.finalize(this.player, res.abiEncodedClearValues, res.decryptionProof, o))).blockNumber;
+        }
+        const [success, caught, caughtAt, gold] = await this.#read<[boolean, boolean, bigint, bigint]>('finalOutcome', [this.player], block);
         out = { success, caught, caughtAt: Number(caughtAt), gold: Number(gold) };
-        block = rc.blockNumber;
       } },
       { l: 'finalize(): KMS signatures verified onchain', d: 'anyone can check this round now', wait: async () => {
         await this.#syncRoadblocks(block);
@@ -341,19 +365,27 @@ export class RealHeistClient implements HeistClient {
       } },
     ]);
     const o = out!;
-    // every secret of the round is public now: read the roadblocks to show (and re-check) the result
+    // every secret that decided the round is public now. Re-check the result from what the chain holds, not from
+    // this browser's memory: decrypt the committed plan, the roadblocks and the safe, and check the KMS signatures on
+    // those values against Zama's KMSVerifier (the same check finalize() ran with FHE.checkSignatures)
     const zama = await this.#sdk();
-    const [, , , openedH] = await this.#read<[string, string[], string, string]>('planHandles', [this.player], block);
-    const res = await retry(() => zama.decryption.decryptPublicValues([...this.handles.roadblocks, openedH] as `0x${string}`[]));
-    const roadblocks = this.handles.roadblocks.map(h => Number(res.clearValues[h as `0x${string}`])).filter(b => b !== NO_ROADBLOCK);
-    const opened = res.clearValues[openedH as `0x${string}`] === true;
+    const [targetH, routeH, , openedH] = await this.#read<[string, string[], string, string]>('planHandles', [this.player], block);
+    const handles = [targetH, ...routeH, openedH, ...this.handles.roadblocks] as `0x${string}`[];
+    const res = await retry(() => zama.decryption.decryptPublicValues(handles));
+    const clear = (h: string) => res.clearValues[h as `0x${string}`];
+    const kms = new Contract(KMS_VERIFIER, ['function verifyDecryptionEIP712KMSSignatures(bytes32[],bytes,bytes) returns (bool)'], this.reader.runner);
+    const signed = await retry(() => kms.verifyDecryptionEIP712KMSSignatures.staticCall(handles, res.abiEncodedClearValues, res.decryptionProof) as Promise<boolean>).catch(() => false);
+    const roadblocks = this.handles.roadblocks.map(h => Number(clear(h))).filter(b => b !== NO_ROADBLOCK);
+    const opened = clear(openedH) === true;
+    const sentTarget = Number(clear(targetH)), sentRoute = routeH.map(h => Number(clear(h))).filter(c => c !== PAD);
     const outcome: Outcome = o.success ? 'escape' : o.caught ? 'busted' : 'empty';
     // the contract reports NOT_CAUGHT (255) or ILLEGAL_ROUTE (254); the game counts an illegal route as caught at once
     const caughtAt = o.caught ? (o.caughtAt >= 254 ? 0 : o.caughtAt) : -1;
     // the browser recomputes the result from the revealed secrets; a mismatch would mean a bug, never a choice
-    const local = resolveOutcome(target, route, o.gold, roadblocks, opened);
+    const local = resolveOutcome(sentTarget, sentRoute, o.gold, roadblocks, opened);
     if (local.caughtAt !== caughtAt || (local.outcome === 'escape') !== o.success) console.warn('onchain result differs from the browser check', { local, o });
-    return { gold: o.gold, roadblocks, target, route: [...route], caughtAt, outcome, handles: this.handles, haul, bars, opened };
+    if (sentTarget !== target || sentRoute.join() !== route.join()) console.warn('the plan onchain differs from this browser\'s', { sentTarget, sentRoute, target, route });
+    return { gold: o.gold, roadblocks, target: sentTarget, route: sentRoute, caughtAt, outcome, handles: this.handles, haul, bars, opened, kmsChecked: signed, revealed: handles.length };
   }
 
   /** The three beats every question has: encrypt and send, wait for the coprocessor, decrypt for this player. */
@@ -362,6 +394,7 @@ export class RealHeistClient implements HeistClient {
     call: (o: { gasPrice: bigint }) => Promise<{ hash: string; wait(): Promise<TransactionReceipt | null> }>,
     answer: (block: number, receipt: TransactionReceipt) => Promise<void>,
     computeLabel: string,
+    police: Step = { l: 'The police saw the transaction', d: 'randEuint8(64): one more sealed roadblock (up to 16)' },
   ): Step[] {
     let receipt: TransactionReceipt;
     return [
@@ -370,7 +403,7 @@ export class RealHeistClient implements HeistClient {
         await this.#syncRoadblocks(receipt.blockNumber);
       } },
       { l: computeLabel, d: 'Zama coprocessor, then decrypted for you alone', wait: () => answer(receipt.blockNumber, receipt) },
-      { l: 'The police saw the transaction', d: 'randEuint8(64): one more sealed roadblock' },
+      police,
     ];
   }
 }

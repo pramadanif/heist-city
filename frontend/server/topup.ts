@@ -1,14 +1,14 @@
 // Tops up a player's burner wallet with a little Sepolia ETH ("getaway fuel") so nobody needs a faucet to play.
-// The key comes from FUEL_KEY on the server and never reaches the browser. Limits: once per address a day, a few
+// The key comes from FUEL_KEY on the server and never reaches the browser. Limits: a few per address a day, a few
 // per IP an hour, and a cap for the whole site an hour. On Vercel the counters live in Upstash Redis (its REST API,
 // no client library); without Upstash they fall back to this instance's memory.
 import { JsonRpcProvider, Wallet, getAddress, isAddress, parseEther } from 'ethers';
 
 const RPC = process.env.SEPOLIA_RPC_URL ?? 'https://ethereum-sepolia-rpc.publicnode.com';
-const DRIP = parseEther(process.env.FUEL_DRIP ?? '0.003'); // a handful of rounds
-const ENOUGH = parseEther('0.002'); // a burner above this gets nothing
+const DRIP = parseEther(process.env.FUEL_DRIP ?? '0.006'); // about three rounds (a full Sepolia round is about 0.002 ETH)
+const ENOUGH = parseEther('0.003'); // a burner above this gets nothing: it can still afford a round with a long safe
 const FLOOR = parseEther(process.env.FUEL_FLOOR ?? '0.01'); // never spend the fuel wallet below this
-const PER_IP_HOUR = 3, SITE_HOUR = 60;
+const PER_ADDR_DAY = 3, PER_IP_HOUR = 3, SITE_HOUR = 60;
 
 // the Vercel Marketplace integration names them KV_REST_API_*, an Upstash console copy UPSTASH_REDIS_REST_*
 const REDIS_URL = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
@@ -42,12 +42,15 @@ export async function topUp(address: unknown, ip: string): Promise<{ status: num
   // a wallet that already has fuel costs nothing and counts against no limit (this is also the health check)
   if ((await provider.getBalance(to)) >= ENOUGH) return { status: 200, body: { status: 'enough' } };
 
-  if ((await hit(`fuel:addr:${to}`, 86400)) > 1) return { status: 429, body: { error: 'This wallet was topped up today already.' } };
-  if ((await hit(`fuel:ip:${ip}`, 3600)) > PER_IP_HOUR) return { status: 429, body: { error: 'Enough top-ups from here for now. Try again in an hour.' } };
-  if ((await hit('fuel:site', 3600)) > SITE_HOUR) return { status: 429, body: { error: 'Lots of players right now. Try again in a few minutes, or use your own wallet.' } };
-
   const wallet = new Wallet(key, provider);
   if ((await provider.getBalance(wallet.address)) < DRIP + FLOOR) return { status: 503, body: { error: 'The fuel tank is empty. Connect your own Sepolia wallet, or play Practice.' } };
-  const tx = await wallet.sendTransaction({ to, value: DRIP, gasPrice: 50_000_000n });
+  if ((await hit('fuel:site', 3600)) > SITE_HOUR) return { status: 429, body: { error: 'Lots of players right now. Try again in a few minutes, or use your own wallet.' } };
+  if ((await hit(`fuel:ip:${ip}`, 3600)) > PER_IP_HOUR) return { status: 429, body: { error: 'Enough top-ups from here for now. Try again in an hour.' } };
+  // a wallet's daily allowance is counted last, so a refusal above doesn't use one up
+  if ((await hit(`fuel:addr:${to}`, 86400)) > PER_ADDR_DAY) return { status: 429, body: { error: 'This wallet has had its fuel for today. Play Practice, or connect your own Sepolia wallet.' } };
+  // 0.05 gwei, or a little over the network's price when Sepolia is busy (else the top-up never lands)
+  const fee = (await provider.getFeeData().catch(() => null))?.gasPrice ?? 0n;
+  const gasPrice = (fee * 12n) / 10n > 50_000_000n ? (fee * 12n) / 10n : 50_000_000n;
+  const tx = await wallet.sendTransaction({ to, value: DRIP, gasPrice });
   return { status: 200, body: { status: 'sent', hash: tx.hash } };
 }

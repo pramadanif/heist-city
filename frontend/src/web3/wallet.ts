@@ -4,8 +4,8 @@ import { BrowserProvider, Wallet, formatEther, type Signer } from 'ethers';
 import { rpc, rpcNow } from './rpc';
 
 const KEY = 'heist.burner';
-/** A few rounds at the fixed gas price; below this the burner asks /api/topup for more. */
-export const LOW_BALANCE = 2_000_000_000_000_000n; // 0.002 ETH
+/** Enough for a round with a long safe at the fixed gas price; below this the burner asks /api/topup for more. */
+export const LOW_BALANCE = 3_000_000_000_000_000n; // 0.003 ETH
 
 export interface Player {
   signer: Signer; address: string; kind: 'burner' | 'wallet';

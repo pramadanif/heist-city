@@ -31,6 +31,6 @@ export const TUTORIAL: TutStep[] = [
     done: s => routeValid(s.target, s.route) },
   { title: 'Pull the heist', text: 'Encrypt the plan and crack it. Your target and route leave your browser encrypted.',
     done: s => s.phase !== 'explore' },
-  { title: 'The reveal', text: 'The outcome was computed while still encrypted. Now every secret is decrypted publicly so anyone can verify the round.',
+  { title: 'The reveal', text: 'The outcome was computed while still encrypted. Now the gold, the roadblocks and your plan are decrypted publicly so anyone can verify the round.',
     done: s => s.resultOpen },
 ];

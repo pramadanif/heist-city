@@ -19,6 +19,9 @@ export interface Revealed {
   bars: number | null;
   /** whether the chosen target's safe was open: revealed with the rest, and part of the result */
   opened: boolean;
+  /** onchain only: whether the KMS signatures on the values decrypted for the re-check passed Zama's KMSVerifier, and how many values that was */
+  kmsChecked?: boolean;
+  revealed?: number;
 }
 
 export interface HeistClient {
@@ -38,6 +41,12 @@ export interface HeistClient {
 const rand64 = () => crypto.getRandomValues(new Uint8Array(1))[0] & 63;
 const hex = (n: number) => '0x' + Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
 export const short = (h: string) => h.slice(0, 6) + '…' + h.slice(-4);
+
+/** HeistCity's round phases, as `phaseOf` returns them. */
+export const Phase = { None: 0, Active: 1, Committed: 2, Resolved: 3, Finalized: 4 } as const;
+/** What a heist still has to send, given where its round stands onchain: a retry after a half-finished attempt
+ *  picks up from there (sending commitPlan again would be refused). */
+export const heistStepsLeft = (phase: number) => ({ commit: phase < Phase.Committed, resolve: phase < Phase.Resolved, finalize: phase < Phase.Finalized });
 
 export class MockHeistClient implements HeistClient {
   readonly txs: Tx[] = [];

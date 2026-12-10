@@ -110,7 +110,7 @@ interface GameState {
 /** Wallet and RPC errors in words a player understands. */
 function chainMessage(e: unknown): string {
   const m = String((e as { shortMessage?: string; message?: string })?.shortMessage ?? (e as Error)?.message ?? e);
-  if (/insufficient funds/i.test(m)) return 'Out of test ETH. Top up your wallet and try again.';
+  if (/insufficient funds/i.test(m)) return useGame.getState().player?.kind === 'burner' ? 'Out of getaway fuel. Start a new round to refuel, or play Practice.' : 'Out of test ETH. Top up your wallet and try again.';
   if (/user rejected|denied/i.test(m)) return 'You cancelled in your wallet. Nothing was sent.';
   if (/RoundExpired/i.test(m)) return 'This round ran out of time onchain. Start a new one.';
   if (/WrongPhase/i.test(m)) return 'The chain is a step behind this round. Try again in a moment.';

@@ -38,14 +38,13 @@ export function StartScreen() {
       setWallet({ msg: kind === 'burner' ? 'Making your burner wallet…' : 'Waiting for your wallet…', busy: true });
       const player = kind === 'burner' ? burner() : await connectWallet();
       const bal = await balance(player.address);
-      if (bal < LOW_BALANCE) {
-        if (kind === 'wallet' && bal === 0n) throw new Error('This wallet has no Sepolia ETH. Use the burner, it gets topped up for you.');
-        if (kind === 'burner') {
-          // the top-up takes a block: let it land while the briefing plays; the first transaction waits for it
-          let fueling: Promise<bigint> | null = null;
-          player.fuel = () => (fueling ??= fund(player.address).catch(e => { fueling = null; throw e; }));
-          player.fuel().catch(() => {});
-        }
+      if (kind === 'wallet' && bal === 0n) throw new Error('This wallet has no Sepolia ETH. Use the burner, it gets topped up for you.');
+      if (kind === 'burner') {
+        // every round checks the tank (fund() returns at once when there's enough); a top-up takes a block, so the
+        // first one lands while the briefing plays and the first transaction waits for it
+        let fueling: Promise<bigint> | null = null;
+        player.fuel = () => (fueling ??= fund(player.address).finally(() => { fueling = null; }));
+        if (bal < LOW_BALANCE) player.fuel().catch(() => {});
       }
       setWallet({ msg: `${short(player.address)} · ${bal < LOW_BALANCE && kind === 'burner' ? 'fuelling up' : `${eth(bal)} ETH`} · loading the encryption keys…`, busy: true });
       await loadFhevm();
@@ -436,7 +435,9 @@ export function ResultPanel() {
                 <tr><td>caught</td><td className="mono">eq(route[k], roadblock) for every pair → {String(rv.caughtAt >= 0)}</td><td /></tr>
                 <tr><td>success</td><td className="mono">eq(target, gold) ∧ safe open ∧ ¬caught → {String(rv.outcome === 'escape')}</td><td /></tr>
                 <tr><td>Browser recompute</td>{agrees
-                  ? <td className="ok" colSpan={2}>✓ Your browser got the same result from the revealed secrets. {g.mode === 'onchain' ? 'KMS signatures were checked onchain by FHE.checkSignatures.' : 'Practice round: nothing was sent onchain.'}</td>
+                  ? <td className="ok" colSpan={2}>✓ Your browser got the same result from the secrets decrypted from the chain. {g.mode !== 'onchain' ? 'Practice round: nothing was sent onchain.'
+                    : rv.kmsChecked ? `The KMS signatures on those ${rv.revealed} values passed Zama's KMSVerifier, and finalize() checked its own with FHE.checkSignatures.`
+                    : 'finalize() checked the KMS signatures on the outcome with FHE.checkSignatures; the check on these values could not reach the KMSVerifier just now.'}</td>
                   : <td className="bad" colSpan={2}>✕ Your browser got {local.outcome}, finalize() said {rv.outcome}.</td>}</tr>
               </tbody>
             </table></div>

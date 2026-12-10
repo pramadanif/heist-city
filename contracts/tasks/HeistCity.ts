@@ -35,9 +35,13 @@ const EXIT_CELLS = [0, 31, 58, 32];
 const PAD = 255;
 const touching = (a: number, b: number) => Math.abs((a >> 3) - (b >> 3)) + Math.abs((a & 7) - (b & 7)) === 1;
 
+/** Zama's KMSVerifier on Sepolia (@fhevm/solidity ZamaConfig). */
+const KMS_VERIFIER_SEPOLIA = "0xbE0E383937d564D7FF0BC3b46c51f0bF8d5C311A";
+
 /**
  * Check a finished round yourself: decrypt every revealed secret with the public KMS decryption, recompute the
- * outcome from the rules, and compare it with what finalize() recorded. Needs no key and trusts nobody.
+ * outcome from the rules, and compare it with what finalize() recorded. The KMS signatures on every revealed value
+ * are checked too, so the relayer isn't trusted either. Needs no key.
  *
  *   npx hardhat --network sepolia heist:verify --player 0x...
  */
@@ -55,8 +59,21 @@ task("heist:verify", "Recompute a finished round from its revealed secrets")
     const blockH = [...(await game.roadblocks(args.player))];
     const goldH = await game.goldHandle(args.player);
     const handles = [goldH, targetH, ...routeH, validH, openedH, ...blockH];
-    const clear = (await decryptPublic(zama, handles)).clearValues as Record<string, bigint | boolean>;
+    const res = await decryptPublic(zama, handles);
+    const clear = res.clearValues as Record<string, bigint | boolean>;
     const n = (h: string) => Number(clear[h]);
+    // don't take the relayer's word for these values: the KMS signed them, and Zama's KMSVerifier on Sepolia checks
+    // those signatures (the same check FHE.checkSignatures runs inside finalize)
+    const kms = new hre.ethers.Contract(
+      KMS_VERIFIER_SEPOLIA,
+      ["function verifyDecryptionEIP712KMSSignatures(bytes32[],bytes,bytes) returns (bool)"],
+      hre.ethers.provider,
+    );
+    const signed = (await kms.verifyDecryptionEIP712KMSSignatures.staticCall(
+      handles,
+      res.abiEncodedClearValues,
+      res.decryptionProof,
+    )) as boolean;
 
     const gold = n(goldH),
       target = n(targetH),
@@ -84,6 +101,12 @@ task("heist:verify", "Recompute a finished round from its revealed secrets")
       `  gold at target ${gold}; plan: target ${target} (safe ${opened ? "open" : "shut"}), route ${real.join(" → ") || "(empty)"}`,
     );
     console.log(`  roadblocks ${roadblocks.map((b) => (b === 254 ? "–" : b)).join(", ")}`);
+    console.log(
+      signed
+        ? `  ✓ the KMS signed all ${handles.length} revealed values (KMSVerifier ${KMS_VERIFIER_SEPOLIA})`
+        : "  ✕ the KMS signatures on the revealed values do not check out",
+    );
+    if (!signed) process.exitCode = 1;
     console.log(`  recomputed: valid=${valid} caught=${caught} caughtAt=${caughtAt} success=${success}`);
     if (phase < 4) {
       console.log("  not finalized yet: anyone can call finalize() with the KMS-signed values");

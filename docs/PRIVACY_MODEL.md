@@ -24,7 +24,8 @@ at deployment to make HeistCity the only minter; a second call reverts (`Already
 The police in the game are everyone watching the chain. They can see:
 
 - **That you acted, and when.** Each scan, tip, sighting and safe guess is a transaction. This is the game's main
-  mechanic: every action adds an encrypted roadblock.
+  mechanic: every scan, tip and sighting adds an encrypted roadblock (up to 16). A safe guess adds none; only a
+  safe's seventh miss sets off the alarm.
 - **How many** scans, tips and sightings you used, and how many roadblocks exist (`publicState`).
 - **Which informant you asked**, and for the kid, **which exit you asked about**. The answer stays hidden.
 - **Which safe you are trying** and how many guesses you have made. The code and how close you are stay hidden. A
@@ -39,7 +40,7 @@ The police in the game are everyone watching the chain. They can see:
 
 ## After the reveal
 
-`resolve()` makes every secret of the round publicly decryptable: gold, roadblocks, target, route, whether the route
+`resolve()` makes every secret that decides the outcome publicly decryptable: gold, roadblocks, target, route, whether the route
 was legal and whether the target's safe was open. That is what lets anyone check the result. Safe codes are not
 revealed; they are not needed to check the outcome. One side effect: on a safe's seventh try two alarm slots are added, live
 roadblocks if it stayed shut and the value 254 if it was open. The reveal makes every roadblock public, so it also

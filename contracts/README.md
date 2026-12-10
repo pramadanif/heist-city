@@ -30,7 +30,7 @@ The rules mirror `frontend/src/game/` so the browser can check a finished round 
 ```bash
 npm install
 npm run compile
-npm test                                     # 69 tests on the FHEVM mock, prints HCU per transaction
+npm test                                     # 71 tests on the FHEVM mock, prints HCU per transaction
 SOLIDITY_COVERAGE=true npx hardhat coverage
 
 npx hardhat vars set PRIVATE_KEY             # or MNEMONIC; stored by Hardhat outside the repo

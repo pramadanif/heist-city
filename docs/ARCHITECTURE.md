@@ -56,10 +56,11 @@ stateDiagram-v2
 
 - Secrets are `euint8` (gold, roadblock cells, safe digits, the 9 plan values) and `euint64` (the haul). Answers are
   `ebool`/`euint8` handles allowed to the player only.
-- Every action that is a public transaction calls `_reinforce`, which seals one more `FHE.randEuint8(64)` roadblock,
-  up to 16.
+- Every scan, tip and patrol sighting calls `_reinforce`, which seals one more `FHE.randEuint8(64)` roadblock, up to
+  16. A safe guess adds none: only a safe's seventh try runs `_alarm` (two slots, live only if it stayed shut).
 - `resolve` computes the outcome with `FHE.select`, `FHE.and`, `FHE.or` and never reverts on a secret, mints the
-  payout, and makes every secret of the round publicly decryptable. `finalize` accepts only KMS-signed cleartexts
+  payout, and makes every secret that decides the outcome publicly decryptable (the gold, the roadblocks, the plan, whether
+  the safe was open; safe codes, answers and the haul stay sealed). `finalize` accepts only KMS-signed cleartexts
   (`FHE.checkSignatures`) and only in the Resolved phase.
 - There is no owner and no admin function. `HeistGold.bind` was called once at deployment to make HeistCity the only
   minter; a second call reverts.
@@ -86,8 +87,10 @@ does not know which one it runs on.
 
 ## Getaway fuel
 
-`frontend/api/topup.ts` (`server/topup.ts`) sends 0.003 Sepolia ETH to a burner that has less than 0.002, once per
-wallet a day, three times per IP an hour and sixty times an hour for the site, counted in Upstash Redis. The key lives
+`frontend/api/topup.ts` (`server/topup.ts`) sends 0.006 Sepolia ETH (about three rounds; a full round is about
+0.002) to a burner that has less than 0.003, up to three times per wallet a day, three times per IP an hour and sixty
+times an hour for the site, counted in Upstash Redis; a refusal doesn't use up a wallet's allowance. Every round checks
+the tank, and transactions pay a little over the network's gas price when Sepolia is busy. The key lives
 only in the server's environment (`FUEL_KEY`). A burner's top-up lands while the briefing plays; the first
 transaction waits for it.
 
@@ -99,4 +102,4 @@ transaction waits for it.
 | Decryption for one player, public decryption | Zama relayer and KMS |
 | The rules, for display and for re-checking a finished round | `frontend/src/game/logic.ts`, `clues.ts`, `lock.ts` |
 | Walking, driving, patrols, the chase | the browser only; patrol sightings are reported to the contract |
-| Recomputing a round without trusting anyone | `contracts/tasks/HeistCity.ts` (`heist:verify`) and the Verify panel |
+| Recomputing a round without trusting anyone | `contracts/tasks/HeistCity.ts` (`heist:verify`) and the Verify panel: both decrypt the plan, roadblocks and safe from the chain and check the KMS signatures on them against Zama's KMSVerifier |

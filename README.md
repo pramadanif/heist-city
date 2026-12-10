@@ -2,10 +2,10 @@
 
 > This project is not audited, endorsed or operated by Zama. Use at your own risk.
 
-![network](https://img.shields.io/badge/Sepolia-deployed-informational)
-![contracts](https://img.shields.io/badge/contracts-verified%20on%20Etherscan-informational)
-![contract tests](https://img.shields.io/badge/contract%20tests-69%20passing-informational)
-![coverage](https://img.shields.io/badge/line%20coverage-100%25-informational)
+[![network](https://img.shields.io/badge/Sepolia-deployed-informational)](https://sepolia.etherscan.io/address/0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5)
+[![contracts](https://img.shields.io/badge/contracts-verified%20on%20Etherscan-informational)](https://sepolia.etherscan.io/address/0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5#code)
+[![contract tests](https://img.shields.io/badge/contract%20tests-71%20passing-informational)](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml)
+[![coverage](https://img.shields.io/badge/coverage-100%25%20lines%20%C2%B7%20100%25%20branches-informational)](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml)
 [![CI](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml/badge.svg)](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml)
 
 ![Night-time Paris at the Arc de Triomphe, the opening of Heist City](frontend/public/share.jpg)
@@ -32,7 +32,7 @@ got away.
 | 3 | Pay an informant (**E**), open the casebook (**C**) to see which targets are ruled out. | `askInformant()`: a yes/no computed on the hidden state | about 16 s |
 | 4 | At the right target's door, press **E** and guess the safe's 3-digit code. | `trySafe()`: scored like Mastermind against a code that is never decrypted | about 16 s per guess |
 | 5 | Open the map (**M**), draw a route to an exit, pull the heist. | `commitPlan()` (encrypted target and route), `resolve()` on ciphertext, `finalize()` checks the KMS signatures | about a minute, then the getaway plays out |
-| 6 | Press **Verify this round** on the result screen. | Every secret of the round is now public; your browser recomputes the result. A getaway pays a haul in HeistGold that only you can read. | instant |
+| 6 | Press **Verify this round** on the result screen. | The gold, the roadblocks, your plan and whether the safe was open are now public; your browser decrypts them from the chain, checks the KMS signatures and recomputes the result. A getaway pays a haul in HeistGold that only you can read. | instant |
 
 The game clock (5:00) stops while the city computes, and scans, tips and guesses can be in flight at the same time.
 **Practice** plays the same rules offline, without the chain. New to it? **Tutorial** walks one guided heist (you open
@@ -60,7 +60,7 @@ sequenceDiagram
     P->>C: resolve(player), which anyone may call
     C->>Z: route legal? any cell a roadblock? right target, safe open? all on ciphertext
     C->>G: mint select(success, secret haul, 0)
-    C->>Z: makePubliclyDecryptable: every secret of the round
+    C->>Z: makePubliclyDecryptable: every secret that decides the outcome
     Z-->>P: cleartexts signed by the KMS
     P->>C: finalize(cleartexts, proof): FHE.checkSignatures, once
     P->>P: the browser recomputes the result from the revealed secrets
@@ -129,7 +129,7 @@ The full list, with the threat model and what isn't finished, is in
   bound a power of two, so there is no modulo bias. There is no owner and no admin function in the game.
 - **No early peeking.** The ACL gives each answer to the player alone; tests check that other players and the
   deployer cannot decrypt anything.
-- **A result anyone can recompute.** `resolve()` makes every secret of the round publicly decryptable; `finalize()`
+- **A result anyone can recompute.** `resolve()` makes every secret that decides the outcome publicly decryptable; `finalize()`
   accepts only cleartexts signed by the Zama KMS (`FHE.checkSignatures`), once. Anyone can call either, so a lost
   round cannot be stalled.
 - **No shortcut through the rules.** An illegal route counts as caught, and only a target whose safe you opened can
@@ -174,15 +174,26 @@ how much, and only you can read your balance or send bars on.
 
 ## One real heist, transaction by transaction
 
+The round filmed for the pitch video (10 December 2026): **a clean getaway** from Old Clock Antiques out by the North
+Station, past seven roadblocks, paid 54 HeistGold bars (an amount only the player can read). Re-check it yourself:
+`npx hardhat --network sepolia heist:verify --player 0xbdf3b0f23e0aa00bb998d7c3aa587b771e5535e3` (see
+[docs/VERIFICATION.md](docs/VERIFICATION.md)).
+
 | Step | Transaction | Gas |
 | --- | --- | ---: |
-| `startSolo` | [0x53bb…5e70](https://sepolia.etherscan.io/tx/0x53bbc72a347b23e5907c7a9e92a187b5067e54f50f0c287b0644c0de68305e70) | 2,308,034 |
-| `scan` | [0x9bcd…db95](https://sepolia.etherscan.io/tx/0x9bcd6e13b50439d30e35cb46f23db4f6434d9f5724fd21cf642589249bb5db95) | 1,174,730 |
-| `askInformant` | [0x1cc4…2679](https://sepolia.etherscan.io/tx/0x1cc4dee3e84bebfbd60bce40e8fb60bf6051ab450943dd12436c0a18d2df2679) | 809,165 |
-| `trySafe` | [0x0054…5da5](https://sepolia.etherscan.io/tx/0x0054f742933e58713851c20535cfde15e616f56f8932a6c95f9cd920bcb55da5) | 5,236,202 |
-| `commitPlan` | [0xc703…b6ef](https://sepolia.etherscan.io/tx/0xc703b80d8e3bdc8eb5620f897977012e98afabecb64ede98f89eba4ed6c1b6ef) | 6,281,834 |
-| `resolve`, with the HeistGold mint | [0xb026…fd12](https://sepolia.etherscan.io/tx/0xb0262a35f37662ec1ff5bb648579743e82b5af08d4c99b7b612e59175135fd12) | 6,099,450 |
-| `finalize` | [0x67e6…56ff](https://sepolia.etherscan.io/tx/0x67e6fdd1f457d847cf8d6c255e293fba10c670dc94d85a6e0cf4bf03219e56ff) | 489,271 |
+| `startSolo` | [0x8303…1a7e](https://sepolia.etherscan.io/tx/0x8303a74c9fa960b5d7e3b3935f37288389d12c2e3da6e1a0315b7295e3ae1a7e) | 2,308,034 |
+| `scan` D3 → near | [0xa0d4…23d2](https://sepolia.etherscan.io/tx/0xa0d4b953e46d724b04b8d65e22450abb4c1c912a4bc58e22bfb567c23de323d2) | 1,174,734 |
+| `scan` E3 → far | [0x62eb…31ed](https://sepolia.etherscan.io/tx/0x62eb2cf652598d93db87cc87edb7d6c3c7c248d8fb7874b3e56a2b9adadd31ed) | 1,076,802 |
+| `scan` E2 → near | [0x5f86…28eb](https://sepolia.etherscan.io/tx/0x5f868ab4bb45a31aae5df1495d098b4735d2d77a3ab6aad7c38ecc0ddadc28eb) | 1,076,814 |
+| `askInformant` Pip: North Station clear | [0x8cc1…8f62](https://sepolia.etherscan.io/tx/0x8cc11adcfc49cff33ec9759fb55b57e96bf7d9aab5c12a77f7eb7032574c8f62) | 1,410,737 |
+| `trySafe` 1 1 2 | [0x1ae8…b46e](https://sepolia.etherscan.io/tx/0x1ae808b0326120d27aba75ed6d110cb30f5f74e203327a50516209fe8b44b46e) | 5,236,210 |
+| `trySafe` 3 4 5 | [0x4e23…d4a1](https://sepolia.etherscan.io/tx/0x4e23f5aed7811bb57ebb3bda63e258373ed7d675fbeb8fce0545176ec7abd4a1) | 4,092,968 |
+| `trySafe` 4 6 7 | [0xcd07…73c6](https://sepolia.etherscan.io/tx/0xcd07bbf476cdfca42a16f32b5b30c84f9adcae0abf3673b9153cca2aeee873c6) | 4,092,968 |
+| `trySafe` 3 8 7: open | [0x94bc…fef8](https://sepolia.etherscan.io/tx/0x94bc9a4eeb60f8e2305978febb8e663d9b8e2cc786e35ce30345cfa47d17fef8) | 4,092,956 |
+| `commitPlan` | [0x8d60…4ab5](https://sepolia.etherscan.io/tx/0x8d60ef83e00eeba6c0df20cac3726ec0ddac6047ebacdaf5818bd46076274ab5) | 6,281,814 |
+| `resolve`, with the HeistGold mint | [0xf06e…4f6b](https://sepolia.etherscan.io/tx/0xf06e5d1babc46eeefeb2f76b6433fc86108d6adbb94dcb6a453394ee36284f6b) | 6,812,789 |
+| `finalize` | [0x3aec…e1b5](https://sepolia.etherscan.io/tx/0x3aecd68d7a054c80cf3f5cfb6a9a33ef0f7ce4f6b96b1f4524bcfc484209e1b5) | 494,821 |
+| **total** | 12 transactions, about 0.0019 ETH at 0.05 gwei | **38,151,647** |
 
 ## Why a scan takes 16 seconds
 
@@ -199,7 +210,7 @@ is paused, each step shows live, and you can keep walking.
   guessing early probably opened the safe.
 - **Solo only.** The rounds have no stake and a player can walk away from a bad one; a versus mode, where one player
   hides the gold and another hunts it, is the next step.
-- **No scheduled keeper yet.** A round left half done is finished by the player's next `startSolo`, by anyone running
+- **No scheduled keeper yet.** A round left half done is finished by the game client before the player's next round, by anyone running
   `npx hardhat --network sepolia heist:night-shift` (it finds committed plans and resolves and finalizes them), or by
   anyone calling `resolve` and `finalize`; it expires after 30 minutes.
 - **The haul is minted, not won from other players.** HeistGold has no market and no supply cap; it shows ERC-7984
@@ -222,8 +233,8 @@ is paused, each step shows live, and you can keep walking.
 
 | Path | What |
 | --- | --- |
-| [contracts/](contracts) | `HeistCity.sol`, `HeistGold.sol`, 69 Hardhat tests on the FHEVM mock (100% line coverage of both contracts, HCU printed per transaction), a Sepolia end-to-end test, the `heist:verify` task |
-| [frontend/src/game/](frontend/src/game) | the rules, mirrored from the contract and used to re-check a finished round; 42 tests |
+| [contracts/](contracts) | `HeistCity.sol`, `HeistGold.sol`, 71 Hardhat tests on the FHEVM mock (100% of lines and branches of both contracts, held by CI; HCU printed per transaction), a Sepolia end-to-end test, the `heist:verify` task |
+| [frontend/src/game/](frontend/src/game) | the rules, mirrored from the contract and used to re-check a finished round; 48 tests with the burner top-up |
 | [frontend/src/web3/](frontend/src/web3) | `RealHeistClient` (Sepolia + Zama relayer), `MockHeistClient` (Practice), the burner wallet |
 | [frontend/api/topup.ts](frontend/api/topup.ts) | "getaway fuel": tops up burner wallets with test ETH, limited per wallet, per IP and per hour |
 | [frontend/e2e/](frontend/e2e) | fresh-browser scripts: `connect.mjs` times "Play onchain" to playing, `round.mjs` plays a whole onchain round to a verified result |
@@ -234,13 +245,13 @@ is paused, each step shows live, and you can keep walking.
 ```bash
 cd contracts
 npm install
-npm test                                   # 69 tests on the FHEVM mock, prints the HCU each transaction uses
+npm test                                   # 71 tests on the FHEVM mock, prints the HCU each transaction uses
 npx hardhat test --network sepolia test/HeistCitySepolia.ts   # one real round on Sepolia
 
 cd ../frontend
 npm install
 npm run dev                                # http://localhost:5173
-npm test                                   # 42 tests
+npm test                                   # 48 tests
 ```
 
 [frontend/.env.example](frontend/.env.example) lists every setting. Without a top-up key, players use their own

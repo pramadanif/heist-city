@@ -23,6 +23,23 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run coverage
+      # the README's coverage badge is held here: every line and every branch of both contracts, or the build fails
+      - name: Coverage stays at 100% of lines and branches
+        run: |
+          node -e '
+            const s = require("fs").readFileSync("coverage/lcov.info", "utf8");
+            let rows = ["| contract | lines | branches |", "| --- | ---: | ---: |"], ok = true;
+            for (const r of s.split("end_of_record")) {
+              const f = /SF:.*\/(\w+\.sol)/.exec(r); if (!f) continue;
+              const n = k => +(new RegExp(k + ":(\\d+)").exec(r) || [0, 0])[1];
+              const [lf, lh, bf, bh] = ["LF", "LH", "BRF", "BRH"].map(n);
+              rows.push(`| ${f[1]} | ${lh}/${lf} | ${bh}/${bf} |`);
+              if (lh < lf || bh < bf) ok = false;
+            }
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Contract coverage\n\n" + rows.join("\n") + "\n");
+            console.log(rows.join("\n"));
+            if (!ok) { console.error("coverage below 100%"); process.exit(1); }
+          '
 
   frontend:
     runs-on: ubuntu-latest

@@ -416,6 +416,26 @@ describe("HeistCity", function () {
       for (let i = 0; i < 7; i++) await guess(2, [1, 2, 3]);
       expect((await game.publicState(alice.address))[5]).to.eq(16n);
     });
+
+    it("once full, the police stop reacting: a scan or an alarm adds nothing", async function () {
+      await start();
+      for (let i = 0; i < 5; i++) {
+        await game.connect(alice).reportSighting();
+        await ethers.provider.send("evm_increaseTime", [16]);
+      }
+      // 3 + 5 = 8; four alarms bring it to the cap of 16
+      for (const t of [1, 2, 3, 4]) for (let i = 0; i < 7; i++) await guess(t, [1, 2, 3]);
+      expect((await game.publicState(alice.address))[5]).to.eq(16n);
+      const cell = await enc(alice, [0]);
+      await expect(game.connect(alice).scan(cell.handles[0], cell.inputProof)).not.to.emit(game, "Reinforced");
+      for (let i = 0; i < 6; i++) await guess(5, [1, 2, 3]);
+      const e = await enc(alice, [1, 2, 3]);
+      await expect(game.connect(alice).trySafe(5, e.handles[0], e.handles[1], e.handles[2], e.inputProof)).not.to.emit(
+        game,
+        "Reinforced",
+      );
+      expect((await game.publicState(alice.address))[5]).to.eq(16n);
+    });
   });
 
   // ------------------------------------------------------------ safes
@@ -658,6 +678,15 @@ describe("HeistCity", function () {
       await expect(
         game.connect(alice).commitPlan(e.handles[0], e.handles.slice(1, 9) as never, e.inputProof),
       ).to.be.revertedWithCustomError(game, "WrongPhase");
+    });
+
+    it("a resolved round waiting for its reveal blocks a new one until it expires", async function () {
+      await start();
+      await commit(0, pad([32]));
+      await game.connect(alice).resolve(alice.address);
+      await expect(game.connect(alice).startSolo()).to.be.revertedWithCustomError(game, "RoundInProgress");
+      await ethers.provider.send("evm_increaseTime", [30 * 60 + 1]);
+      await expect(game.connect(alice).startSolo()).to.emit(game, "RoundStarted");
     });
 
     it("a stuck committed round can be abandoned after it expires", async function () {

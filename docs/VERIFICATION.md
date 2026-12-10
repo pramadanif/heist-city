@@ -35,23 +35,35 @@ re-roll, because a re-roll would need a decision on a secret.
 
 When a round is resolved, the gold, every roadblock, the target, the route, whether the route was legal and whether
 the safe was open all become publicly decryptable. You can recompute the result without trusting the game, the
-browser or the contract:
+browser, the contract or the relayer: the task checks the KMS signatures on every value it decrypts against Zama's
+KMSVerifier on Sepolia (the check `FHE.checkSignatures` runs in `finalize`), then applies the rules itself:
 
 ```bash
 cd contracts && npm install
-npx hardhat --network sepolia heist:verify --player 0xB4d186af4d691DE665a36BDA1104067e069a15F8
+npx hardhat --network sepolia heist:verify --player 0xbdf3b0f23e0aa00bb998d7c3aa587b771e5535e3
 ```
 
 ```
-HeistCity 0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5, round 2 of 0xB4d186af4d691DE665a36BDA1104067e069a15F8
-  gold at target 0; plan: target 0 (safe shut), route 48 → 56 → 64 → 65 → 66 → 58
-  roadblocks 48, 12, 4
-  recomputed: valid=false caught=true caughtAt=254 success=false
-  finalize() recorded: success=false caught=true caughtAt=254 gold=0
+HeistCity 0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5, round 1 of 0xbdf3b0f23e0aa00bb998d7c3aa587b771e5535e3
+  gold at target 3; plan: target 3 (safe open), route 1 → 0
+  roadblocks 38, 18, 33, 29, 31, 63, 36
+  ✓ the KMS signed all 19 revealed values (KMSVerifier 0xbE0E383937d564D7FF0BC3b46c51f0bF8d5C311A)
+  recomputed: valid=true caught=false caughtAt=255 success=true
+  finalize() recorded: success=true caught=false caughtAt=255 gold=3
   ✓ the recorded result matches the rules
 ```
 
-That round was a deliberate cheat: a route that dips under the map (cells 64 to 66 would be a ninth row, where no
+That is a clean getaway, the round filmed for the pitch on 10 December 2026: three scans, a tip from Pip, the safe of
+Old Clock Antiques opened in four guesses, out by the North Station past seven roadblocks; 54 HeistGold bars paid,
+an amount only the player can read. Its burner wallet's key is gone, so this player never plays again and the
+command keeps printing this round. (`heist:verify` prints a player's latest round: the contract keeps one round per
+player.) Transactions: [startSolo](https://sepolia.etherscan.io/tx/0x8303a74c9fa960b5d7e3b3935f37288389d12c2e3da6e1a0315b7295e3ae1a7e),
+[commitPlan](https://sepolia.etherscan.io/tx/0x8d60ef83e00eeba6c0df20cac3726ec0ddac6047ebacdaf5818bd46076274ab5),
+[resolve](https://sepolia.etherscan.io/tx/0xf06e5d1babc46eeefeb2f76b6433fc86108d6adbb94dcb6a453394ee36284f6b),
+[finalize](https://sepolia.etherscan.io/tx/0x3aecd68d7a054c80cf3f5cfb6a9a33ef0f7ce4f6b96b1f4524bcfc484209e1b5).
+
+An earlier round was a deliberate cheat, checked the same way (its player has played since, so the command no longer
+prints it): a route that dips under the map (cells 64 to 66 would be a ninth row, where no
 roadblock can ever be). The contract counted it as an illegal route (`caughtAt` 254, `ILLEGAL_ROUTE`), and the
 recomputation agrees. Transactions: [commitPlan](https://sepolia.etherscan.io/tx/0xd7d69c3132908855a25cebd1a01c341285120eb56c2bb23e0703346cfbf2864a),
 [resolve](https://sepolia.etherscan.io/tx/0x74b1f7299a44bd639a9f19aa9ea9e82af536a8e3d6d2627ac0a5928e1844800f),

@@ -1,64 +1,1019 @@
 [
-  { "tag": "", "shots": [
-    { "clip": "briefing", "from": 8.6, "dur": 6, "say": ["Tonight, forty million euros in gold vanished somewhere in Paris."] },
-    { "clip": "briefing", "from": 18, "dur": 6, "say": ["On a normal blockchain, this heist is over in one block: anyone could read where the gold is."] }] },
-
-  { "tag": "Why it needs FHE", "shots": [{ "card": "compare", "dur": 12 }],
-    "lines": ["Heist City keeps every secret encrypted with Zama's FHE: the gold, the police roadblocks, every safe code, your getaway.",
-              "The police see every move you make. Not one answer."] },
-
-  { "tag": "Play onchain · no wallet", "code": "startSolo()", "shots": [
-    { "clip": "title", "from": 1, "dur": 2.5, "say": ["First-timers get a guided tutorial, and animated rules that show what the police can and can't see."] },
-    { "clip": "howto", "from": 6.4, "dur": 5 },
-    { "clip": "play", "from": 0.2, "dur": 6, "say": ["Then one click: Play onchain. No extension, no faucet: a burner wallet is funded for you."] },
-    { "clip": "sealing", "from": 0, "dur": 4.5, "say": ["startSolo seals the gold and three roadblocks on Sepolia."] }] },
-
-  { "tag": "The job", "shots": [
-    { "clip": "phone", "from": 1, "dur": 5, "pos": "top", "say": ["The Boss texts the job: eight targets, four exits, three informants."] },
-    { "clip": "map", "from": 0.5, "dur": 4.5, "say": ["Find the gold, open its safe, get out before the clock runs out."] }] },
-
-  { "tag": "Scan", "code": "scan(encrypted cell)", "shots": [
-    { "clip": "walk-1", "from": 0, "dur": 2.5, "say": ["Press Q to scan. My block leaves the browser encrypted.",
-                                                        "The distance to the gold is measured on ciphertext, and only I can decrypt it: near or far."] },
-    { "clip": "scan-1", "from": 0, "dur": 4.5 },
-    { "clip": "scan-1-answer", "from": 0, "dur": 4 },
-    { "clip": "walk-2", "from": 0.5, "dur": 2, "say": ["Everyone sees that I scanned. Nobody sees what I learned.",
-                                                        "But every scan and every tip seals one more encrypted roadblock."] },
-    { "clip": "scan-2", "from": 0, "dur": 4.5 },
-    { "clip": "scan-2-answer", "from": 0, "dur": 4 }] },
-
-  { "tag": "Informants", "code": "askInformant()", "shots": [
-    { "clip": "kid-ask", "from": 0.3, "dur": 6, "say": ["Informants sell yes-or-no answers, computed on the encrypted city.",
-                                                         "Pip tells me whether a roadblock waits by my exit."] },
-    { "clip": "kid-answer", "from": 0, "dur": 4.5 },
-    { "clip": "casebook", "from": 0.9, "dur": 4.7, "say": ["My casebook crosses off every target that no longer fits."] }] },
-
-  { "tag": "Open the safe", "code": "trySafe(3 encrypted digits)", "shots": [
-    { "clip": "safe-1", "from": 0, "dur": 3.7, "say": ["Only an opened safe can be robbed. It's Mastermind against a code that is never decrypted."] },
-    { "clip": "safe-1-answer", "from": 0, "dur": 3.2 },
-    { "clip": "safe-2", "from": 0, "dur": 3.6, "say": ["Each guess is scored with FHE, and only I see the dots: right place, wrong place."] },
-    { "clip": "safe-2-answer", "from": 0, "dur": 3.2 },
-    { "clip": "safe-3", "from": 0, "dur": 3.6, "say": ["Seven misses would bring the alarm. Three guesses, and the safe is open."] },
-    { "clip": "safe-3-answer", "from": 0, "dur": 3.2 }] },
-
-  { "tag": "The plan", "code": "commitPlan(target, route[8])", "shots": [
-    { "clip": "plan", "from": 0, "dur": 6, "say": ["Target and route leave my browser encrypted, padded to eight cells."] }] },
-
-  { "tag": "The getaway", "code": "resolve() · finalize()", "shots": [
-    { "clip": "heist", "from": 0, "dur": 8, "say": ["Anyone can call resolve. It checks the target, the safe and every roadblock on my route, all on ciphertext."] },
-    { "clip": "heist", "from": 8, "dur": 8, "say": ["No branch depends on a secret: a win and a loss cost exactly the same gas."] },
-    { "clip": "heist", "from": 16, "dur": 9, "say": ["Then the KMS decrypts the outcome, and finalize checks its signatures. We lost them."] },
-    { "clip": "heist", "from": 25.5, "dur": 8.4, "say": ["Now the city reveals where its roadblocks really were."] }] },
-
-  { "tag": "Verify", "code": "HeistGold · ERC-7984", "shots": [
-    { "clip": "result", "from": 0.5, "dur": 5.5, "say": ["A clean getaway: seventy-five gold bars, paid in HeistGold, an ERC-7984 token."] },
-    { "clip": "verify", "from": 0.3, "dur": 7, "crop": [520, 585, 880, 495], "pos": "top", "say": ["Everyone sees I won, only I see how much. Verify this round recomputes every result in my browser."] }] },
-
-  { "tag": "Proof", "shots": [{ "card": "proof", "dur": 10 }],
-    "lines": ["Both contracts are verified on Sepolia, with sixty-nine tests at full line coverage.",
-              "Every cheat we tried, like a route that dips under the map, is caught onchain."] },
-
-  { "tag": "", "shots": [{ "card": "outro", "dur": 7.5 }],
-    "lines": ["Heist City: a game that could not exist on a public blockchain.",
-              "Play it free in your browser. No wallet needed."] }
+ {
+  "tag": "",
+  "music": "title_theme",
+  "shots": [
+   {
+    "clip": "title",
+    "from": 0.5,
+    "dur": 5.5,
+    "callouts": [
+     {
+      "kind": "hook",
+      "at": 0.2,
+      "dur": 5.1,
+      "lines": [
+       "€40 million in gold",
+       "is hidden in this city."
+      ],
+      "sub": "Where? It's onchain. Encrypted."
+     }
+    ],
+    "say": [
+     "Forty million in gold is hidden here, encrypted onchain."
+    ],
+    "xDur": 5,
+    "xSay": [
+     "Forty million in gold is hidden here, encrypted onchain."
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "Why it needs FHE",
+  "shots": [
+   {
+    "scene": "encryptMap",
+    "dur": 8.5,
+    "xDur": 7
+   }
+  ],
+  "lines": [
+   "On a public chain, the police read all of this.",
+   "Here, every secret is encrypted with Zama's FHE."
+  ]
+ },
+ {
+  "tag": "Play onchain",
+  "chapter": {
+   "title": "Play onchain",
+   "line": "a wallet made in your browser, fuelled for you",
+   "yt": "Step 1: Play onchain"
+  },
+  "shots": [
+   {
+    "clip": "howto",
+    "from": 6.5,
+    "dur": 2.6,
+    "skipX": true,
+    "sfx": [
+     [
+      "ui_click",
+      0.2,
+      0.5
+     ]
+    ],
+    "say": [
+     "A tutorial teaches the rules."
+    ]
+   },
+   {
+    "clip": "title",
+    "from": 3,
+    "dur": 2.6,
+    "sfx": [
+     [
+      "ui_click",
+      1.6,
+      0.6
+     ]
+    ],
+    "say": [
+     "One click. No wallet needed."
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "The briefing",
+  "music": "briefing",
+  "pos": "bar",
+  "shots": [
+   {
+    "clip": "play",
+    "from": 0.6,
+    "dur": 2.6,
+    "say": [
+     "A cinematic briefing sets it up."
+    ]
+   },
+   {
+    "clip": "briefing",
+    "from": 2.4,
+    "dur": 2.2,
+    "say": [
+     "A cargo flight brings forty million in gold into Paris."
+    ],
+    "xDur": 3.2,
+    "xSay": [
+     "Forty million in gold lands in Paris."
+    ]
+   },
+   {
+    "clip": "briefing",
+    "from": 9,
+    "dur": 2.2,
+    "skipX": true
+   },
+   {
+    "clip": "briefing",
+    "from": 16.2,
+    "dur": 2.5,
+    "say": [
+     "By midnight, it has vanished."
+    ]
+   },
+   {
+    "clip": "briefing",
+    "from": 30.4,
+    "dur": 2.2,
+    "say": [
+     "The Boss gives you five minutes."
+    ],
+    "xSay": [
+     "You have five minutes."
+    ]
+   },
+   {
+    "clip": "briefing",
+    "from": -4.4,
+    "dur": 2.6,
+    "skipX": true
+   }
+  ]
+ },
+ {
+  "tag": "The job",
+  "music": "explore_loop",
+  "chapter": {
+   "title": "The job",
+   "line": "the gold and 3 roadblocks, sealed encrypted",
+   "yt": "Step 2: The job"
+  },
+  "shots": [
+   {
+    "clip": "arrive",
+    "from": 0,
+    "dur": 4.2,
+    "say": [
+     "Onchain randomness hides the gold and three roadblocks."
+    ]
+   },
+   {
+    "clip": "phone",
+    "from": 1,
+    "dur": 2.8,
+    "pos": "top",
+    "sfx": [
+     [
+      "phone_message",
+      0.2,
+      0.6
+     ]
+    ],
+    "say": [
+     "The Boss texts the job."
+    ],
+    "xDur": 3.8,
+    "xSay": [
+     "The job: find the gold, crack it, get out."
+    ]
+   },
+   {
+    "clip": "map",
+    "from": 0.3,
+    "dur": 3,
+    "sfx": [
+     [
+      "ui_click",
+      0.2,
+      0.4
+     ]
+    ],
+    "say": [
+     "Find the gold, crack it, get out."
+    ],
+    "skipX": true
+   }
+  ]
+ },
+ {
+  "tag": "Find the gold",
+  "chapter": {
+   "title": "Find the gold",
+   "line": "a scanner that works on encrypted data",
+   "yt": "Step 3: Find the gold"
+  },
+  "shots": [
+   {
+    "clip": "drive-1",
+    "from": 0,
+    "dur": 3.4,
+    "sfx": [
+     [
+      "footstep_1",
+      0.3,
+      0.35
+     ],
+     [
+      "footstep_3",
+      0.75,
+      0.35
+     ],
+     [
+      "footstep_2",
+      1.2,
+      0.35
+     ],
+     [
+      "car_door",
+      2.2,
+      0.7
+     ]
+    ],
+    "say": [
+     "To the car, and I follow the gold line."
+    ]
+   },
+   {
+    "clip": "drive-1",
+    "from": -3.4,
+    "dur": 2.6
+   },
+   {
+    "clip": "scan-1",
+    "from": 0,
+    "dur": 3,
+    "sfx": [
+     [
+      "scan_ping",
+      0.2,
+      0.8
+     ]
+    ],
+    "say": [
+     "Q scans this block, encrypted."
+    ],
+    "callouts": [
+     {
+      "kind": "chip",
+      "text": "real Sepolia · waiting cut",
+      "at": 0.3,
+      "dur": 2.6
+     }
+    ]
+   },
+   {
+    "clip": "scan-1-answer",
+    "from": 0,
+    "dur": 3.6,
+    "sfx": [
+     [
+      "scan_result",
+      0.15,
+      0.8
+     ]
+    ],
+    "callouts": [
+     {
+      "kind": "see",
+      "left": true,
+      "at": 0.2,
+      "dur": 3.3,
+      "police": "A scan at {{scan1Cell}}",
+      "you": "{{scan1Result}} · {{scan1Words}}"
+     }
+    ],
+    "say": [
+     "The distance to the gold is never decrypted."
+    ]
+   },
+   {
+    "scene": "calldata",
+    "dur": 6,
+    "say": [
+     "All the police get is ciphertext and a proof. No answer."
+    ],
+    "xDur": 5
+   },
+   {
+    "clip": "drive-2",
+    "from": 0,
+    "dur": 1.5,
+    "skipX": true,
+    "say": [
+     "Every scan seals one more roadblock."
+    ]
+   },
+   {
+    "clip": "drive-2",
+    "from": -2.8,
+    "dur": 2.8,
+    "xSay": [
+     "Every scan seals one more roadblock."
+    ],
+    "xDur": 2.2
+   },
+   {
+    "clip": "scan-2",
+    "from": 0,
+    "dur": 2,
+    "sfx": [
+     [
+      "scan_ping",
+      0.2,
+      0.8
+     ]
+    ]
+   },
+   {
+    "clip": "scan-2-answer",
+    "from": 0,
+    "dur": 2.6,
+    "sfx": [
+     [
+      "scan_result",
+      0.15,
+      0.8
+     ]
+    ],
+    "callouts": [
+     {
+      "kind": "see",
+      "left": true,
+      "at": 0.1,
+      "dur": 2.4,
+      "police": "A scan at {{scan2Cell}}",
+      "you": "{{scan2Result}}"
+     }
+    ],
+    "say": [
+     "Near again."
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "Buy a tip",
+  "chapter": {
+   "title": "Buy tips",
+   "line": "answers worked out on the hidden city",
+   "yt": "Step 4: Buy tips"
+  },
+  "shots": [
+   {
+    "clip": "to-margot",
+    "from": 0,
+    "dur": 2.2,
+    "skipX": true,
+    "say": [
+     "Margot at the café sells a tip."
+    ]
+   },
+   {
+    "clip": "to-margot",
+    "from": -4.4,
+    "dur": 4.4,
+    "sfx": [
+     [
+      "car_door",
+      0.4,
+      0.7
+     ],
+     [
+      "footstep_1",
+      2.0,
+      0.35
+     ],
+     [
+      "footstep_2",
+      2.45,
+      0.35
+     ],
+     [
+      "footstep_4",
+      2.9000000000000004,
+      0.35
+     ],
+     [
+      "footstep_3",
+      3.35,
+      0.35
+     ]
+    ],
+    "xSay": [
+     "Margot at the café sells a tip."
+    ],
+    "xDur": 3.8
+   },
+   {
+    "clip": "tip-ask",
+    "from": 0.5,
+    "dur": 3.4,
+    "sfx": [
+     [
+      "ui_click",
+      1.3,
+      0.5
+     ]
+    ],
+    "say": [
+     "East side or west? Five hundred euros."
+    ],
+    "xDur": 3
+   },
+   {
+    "clip": "tip-answer",
+    "from": 0,
+    "dur": 3.4,
+    "sfx": [
+     [
+      "scan_result",
+      0.15,
+      0.8
+     ]
+    ],
+    "callouts": [
+     {
+      "kind": "see",
+      "at": 0.2,
+      "dur": 2.8,
+      "police": "You paid Margot €500",
+      "you": "West side"
+     }
+    ],
+    "say": [
+     "West. One target left."
+    ],
+    "xDur": 3
+   },
+   {
+    "clip": "to-pip",
+    "from": 0,
+    "dur": 2,
+    "skipX": true,
+    "say": [
+     "Pip, a kid with a police scanner, checks exits."
+    ]
+   },
+   {
+    "clip": "to-pip",
+    "from": -4.2,
+    "dur": 4.2,
+    "sfx": [
+     [
+      "car_door",
+      0.6,
+      0.7
+     ],
+     [
+      "footstep_1",
+      2.2,
+      0.35
+     ],
+     [
+      "footstep_2",
+      2.65,
+      0.35
+     ],
+     [
+      "footstep_4",
+      3.1,
+      0.35
+     ],
+     [
+      "footstep_3",
+      3.55,
+      0.35
+     ]
+    ],
+    "xSay": [
+     "Pip, a kid with a police scanner, checks exits."
+    ],
+    "xDur": 3.6
+   },
+   {
+    "clip": "kid-ask",
+    "from": 0.3,
+    "dur": 3.2,
+    "sfx": [
+     [
+      "ui_click",
+      1.0,
+      0.5
+     ],
+     [
+      "ui_click",
+      1.6,
+      0.5
+     ]
+    ],
+    "say": [
+     "A roadblock at my exit?"
+    ],
+    "xDur": 2.8
+   },
+   {
+    "clip": "kid-answer",
+    "from": 0,
+    "dur": 3.4,
+    "sfx": [
+     [
+      "scan_result",
+      0.15,
+      0.8
+     ]
+    ],
+    "callouts": [
+     {
+      "kind": "see",
+      "at": 0.2,
+      "dur": 3.1,
+      "police": "You paid Pip €500",
+      "you": "{{pipAnswer}}"
+     }
+    ],
+    "say": [
+     "North Station is clear."
+    ],
+    "xDur": 3
+   },
+   {
+    "clip": "casebook",
+    "from": 0.9,
+    "dur": 2.6,
+    "skipX": true,
+    "sfx": [
+     [
+      "ui_click",
+      0.1,
+      0.5
+     ]
+    ],
+    "say": [
+     "The casebook rules out the rest."
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "Open the safe",
+  "chapter": {
+   "title": "Open the safe",
+   "line": "a code that is never decrypted",
+   "yt": "Step 5: Open the safe"
+  },
+  "shots": [
+   {
+    "clip": "to-safe",
+    "from": 0,
+    "dur": 2.2,
+    "skipX": true,
+    "say": [
+     "Now to the target: {{goldName}}."
+    ]
+   },
+   {
+    "clip": "to-safe",
+    "from": -4,
+    "dur": 4,
+    "sfx": [
+     [
+      "car_door",
+      0.8,
+      0.7
+     ],
+     [
+      "footstep_2",
+      2.0,
+      0.35
+     ],
+     [
+      "footstep_1",
+      2.45,
+      0.35
+     ],
+     [
+      "footstep_4",
+      2.9,
+      0.35
+     ]
+    ],
+    "xSay": [
+     "Now to the target: {{goldName}}."
+    ]
+   },
+   {
+    "clip": "safe-1",
+    "from": 0,
+    "dur": 2.3,
+    "sfx": [
+     [
+      "lock_click",
+      0.2,
+      0.7
+     ],
+     [
+      "lock_click",
+      0.46,
+      0.7
+     ],
+     [
+      "lock_click",
+      0.72,
+      0.7
+     ],
+     [
+      "ui_click",
+      1.1,
+      0.6
+     ]
+    ],
+    "say": [
+     "Its code is never decrypted. I play Mastermind against it."
+    ]
+   },
+   {
+    "clip": "safe-1-answer",
+    "from": 0,
+    "dur": 2.8,
+    "sfx": [
+     [
+      "scan_result",
+      0.1,
+      0.7
+     ]
+    ]
+   },
+   {
+    "clip": "safe-2",
+    "from": 0,
+    "dur": 1.8,
+    "sfx": [
+     [
+      "lock_click",
+      0.2,
+      0.7
+     ],
+     [
+      "lock_click",
+      0.46,
+      0.7
+     ],
+     [
+      "lock_click",
+      0.72,
+      0.7
+     ]
+    ],
+    "say": [
+     "Each guess is scored on encrypted data."
+    ]
+   },
+   {
+    "clip": "safe-2-answer",
+    "from": 0,
+    "dur": 2.2,
+    "sfx": [
+     [
+      "scan_result",
+      0.1,
+      0.7
+     ]
+    ]
+   },
+   {
+    "clip": "safe-3-answer",
+    "from": 0.2,
+    "dur": 1.6,
+    "skipX": true,
+    "sfx": [
+     [
+      "lock_click",
+      0,
+      0.6
+     ],
+     [
+      "scan_result",
+      0.5,
+      0.6
+     ]
+    ],
+    "say": [
+     "Only I see the hints."
+    ]
+   },
+   {
+    "clip": "safe-4-answer",
+    "from": 0.2,
+    "dur": 1.4,
+    "skipX": true,
+    "sfx": [
+     [
+      "lock_click",
+      0,
+      0.6
+     ],
+     [
+      "scan_result",
+      0.5,
+      0.6
+     ]
+    ]
+   },
+   {
+    "clip": "safe-5",
+    "from": 0,
+    "dur": 2.3,
+    "sfx": [
+     [
+      "lock_click",
+      0.2,
+      0.7
+     ],
+     [
+      "lock_click",
+      0.46,
+      0.7
+     ],
+     [
+      "lock_click",
+      0.72,
+      0.7
+     ],
+     [
+      "ui_click",
+      1.1,
+      0.6
+     ]
+    ],
+    "say": [
+     "{{safeCodeWords}}."
+    ]
+   },
+   {
+    "clip": "safe-5-answer",
+    "from": 0,
+    "dur": 2.8,
+    "xDur": 2.4,
+    "sfx": [
+     [
+      "vault_unlock",
+      0.1,
+      0.9
+     ],
+     [
+      "gold_clink",
+      0.9,
+      0.5
+     ]
+    ],
+    "callouts": [
+     {
+      "kind": "see",
+      "at": 0.2,
+      "dur": 2.2,
+      "police": "{{tries}} guesses on a safe",
+      "you": "Open"
+     }
+    ],
+    "say": [
+     "Open."
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "Plan the getaway",
+  "chapter": {
+   "title": "Plan the getaway",
+   "line": "target and route, encrypted before they leave",
+   "yt": false
+  },
+  "shots": [
+   {
+    "clip": "plan",
+    "from": 0,
+    "dur": 4.2,
+    "sfx": [
+     [
+      "ui_click",
+      2.5,
+      0.6
+     ]
+    ],
+    "say": [
+     "Target and route leave encrypted, padded to eight cells."
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "The getaway",
+  "music": "heist_action",
+  "pos": "bar",
+  "chapter": {
+   "title": "The getaway",
+   "line": "decided on encrypted data",
+   "yt": "Steps 6 and 7: The plan and the getaway"
+  },
+  "shots": [
+   {
+    "clip": "heist",
+    "from": 0,
+    "dur": 6.6,
+    "sfx": [
+     [
+      "vault_unlock",
+      0,
+      0.6
+     ],
+     [
+      "gold_clink",
+      1.4,
+      0.5
+     ],
+     [
+      "gold_clink",
+      2.4,
+      0.5
+     ],
+     [
+      "car_door",
+      3.8,
+      0.7
+     ],
+     [
+      "tire_skid",
+      4.3,
+      0.6,
+      2.5
+     ]
+    ],
+    "say": [
+     "Anyone can call resolve. Target, safe and roadblocks are checked while still encrypted."
+    ]
+   },
+   {
+    "clip": "heist",
+    "from": 8,
+    "dur": 7,
+    "xDur": 5.6,
+    "sfx": [
+     [
+      "police_siren_loop",
+      0,
+      0.32,
+      17,
+      true
+     ],
+     [
+      "tire_skid",
+      3.5,
+      0.6,
+      3
+     ],
+     [
+      "tire_skid",
+      6.5,
+      0.5,
+      2.5
+     ]
+    ],
+    "say": [
+     "A win and a loss cost exactly the same gas. Nothing leaks."
+    ]
+   },
+   {
+    "clip": "heist",
+    "from": 18,
+    "dur": 6,
+    "xDur": 4.6,
+    "say": [
+     "The key holders decrypt only the outcome, and the contract checks their signatures."
+    ],
+    "xSay": [
+     "Only the outcome is decrypted, and the contract checks it."
+    ]
+   },
+   {
+    "clip": "heist",
+    "from": 26,
+    "dur": 7,
+    "pos": "",
+    "sfx": [
+     [
+      "whoosh",
+      0,
+      0.5
+     ]
+    ],
+    "say": [
+     "Then the city shows where its roadblocks were.",
+     "{{outcomeLine}}"
+    ],
+    "xDur": 5.6,
+    "xSay": [
+     "The roadblocks, revealed. All seven missed."
+    ]
+   }
+  ]
+ },
+ {
+  "tag": "The payout",
+  "music": null,
+  "chapter": {
+   "title": "The payout",
+   "line": "HeistGold, an ERC-7984 confidential token",
+   "at": 0.1,
+   "dur": 2.8,
+   "yt": "Step 8: The payout and Verify"
+  },
+  "shots": [
+   {
+    "clip": "result",
+    "from": 0.5,
+    "dur": 3.6,
+    "sfx": [
+     [
+      "win",
+      0.1,
+      0.7,
+      6.7
+     ],
+     [
+      "success_chime",
+      0.3,
+      0.35
+     ]
+    ],
+    "say": [
+     "A clean getaway: {{haul}} bars, paid in HeistGold."
+    ],
+    "xDur": 3.3
+   },
+   {
+    "scene": "heistGold",
+    "dur": 6,
+    "xDur": 4.5,
+    "say": [
+     "HeistGold is an ERC-7984 token. Everyone sees I won. Only I see how much."
+    ],
+    "xSay": [
+     "HeistGold is ERC-7984: everyone sees I won, only I see how much."
+    ]
+   },
+   {
+    "clip": "verify",
+    "from": 0.5,
+    "dur": 5,
+    "crop": [
+     500,
+     540,
+     960,
+     540
+    ],
+    "pos": "top",
+    "sfx": [
+     [
+      "ui_click",
+      0.1,
+      0.5
+     ]
+    ],
+    "say": [
+     "Verify recomputes the whole round from the chain."
+    ],
+    "xDur": 3.8
+   }
+  ]
+ },
+ {
+  "tag": "Proof",
+  "music": "title_theme",
+  "skipX": true,
+  "shots": [
+   {
+    "scene": "proofCode",
+    "dur": 5
+   }
+  ],
+  "lines": [
+   "This is the scanner, in the contract.",
+   "Seventy-one tests cover every line."
+  ]
+ },
+ {
+  "tag": "",
+  "shots": [
+   {
+    "scene": "outro",
+    "dur": 5.2
+   }
+  ],
+  "lines": [
+   "It can't exist on a public chain.",
+   "Play free in your browser."
+  ]
+ }
 ]

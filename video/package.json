@@ -3,5 +3,8 @@
   "private": true,
   "type": "module",
   "description": "Records the pitch footage from the real game (dev server) through Chrome's screencast",
-  "dependencies": { "puppeteer-core": "23.11.1" }
+  "dependencies": {
+    "@fontsource/inter": "^5.1.0",
+    "puppeteer-core": "23.11.1"
+  }
 }

@@ -95,7 +95,7 @@ export async function installPilot(page) {
     }
 
     const P = window.__pilot = {
-      task: null, queue: [], log: [],
+      task: null, queue: [], log: [], left: 0,
       get done() { return !P.task && !P.queue.length; },
       /** tasks: {walk: [{x, z}…], face?, within?} · {enterCar: true} · {drive: {x, z}, before?} · {exitCar: true} · {press: code} · {wait: frames} */
       run(...tasks) { P.queue.push(...tasks); },
@@ -129,6 +129,7 @@ export async function installPilot(page) {
       tick(dt) {
         if (!P.task && P.queue.length) P.task = P.start(P.queue.shift());
         const t = P.task, st = input.input.stick;
+        if (!t || t.kind !== 'drive') P.left = 0;
         if (!t) return;
         if (t.kind === 'wait') { if (--t.frames <= 0) P.task = null; return; }
         if (t.kind === 'walk') {
@@ -159,6 +160,9 @@ export async function installPilot(page) {
         const proj = i => ((rt.cx - poly[i].x) * (poly[i + 1].x - poly[i].x) + (rt.cz - poly[i].z) * (poly[i + 1].z - poly[i].z)) / segLen(i);
         while (t.seg < poly.length - 2 && proj(t.seg) > segLen(t.seg) - 2.5) t.seg++;
         const pts = t.pts, last = poly[poly.length - 1], toEnd = Math.hypot(last.x - rt.cx, last.z - rt.cz);
+        // metres still to drive along the lane, for film()'s skim: the middle of a long drive needn't be filmed
+        P.left = Math.hypot(poly[t.seg + 1].x - rt.cx, poly[t.seg + 1].z - rt.cz);
+        for (let k = t.seg + 1; k < poly.length - 1; k++) P.left += segLen(k);
         const look = 5 + Math.abs(rt.cv) * 0.35;
         let i = t.seg, u = Math.max(0, proj(i)) + look;
         while (u > segLen(i) && i < poly.length - 2) { u -= segLen(i); i++; }

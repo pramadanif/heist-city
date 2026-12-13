@@ -14,7 +14,7 @@
 code and your getaway are encrypted onchain with the Zama Protocol, and the city works out on ciphertext whether you
 got away.
 
-- **Play (free, in your browser, on Sepolia):** [heist-city-six.vercel.app](https://heist-city-six.vercel.app) · **Pitch video:** _link added once posted_
+- **Play (free, in your browser, on Sepolia):** [heist-city-six.vercel.app](https://heist-city-six.vercel.app) · **Pitch video (3 min):** [youtu.be/rqEBUrG4Pmg](https://youtu.be/rqEBUrG4Pmg) · **On X:** [the post and its 2:16 cut](https://x.com/albatrozoncode/status/2132162291110138247)
 - **Contracts on Sepolia, verified:** `HeistCity`
   [`0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5`](https://sepolia.etherscan.io/address/0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5#code),
   `HeistGold` (ERC-7984)
@@ -243,8 +243,9 @@ is paused, each step shows live, and you can keep walking.
 | [frontend/src/game/](frontend/src/game) | the rules, mirrored from the contract and used to re-check a finished round; 48 tests with the burner top-up |
 | [frontend/src/web3/](frontend/src/web3) | `RealHeistClient` (Sepolia + Zama relayer), `MockHeistClient` (Practice), the burner wallet |
 | [frontend/api/topup.ts](frontend/api/topup.ts) | "getaway fuel": tops up burner wallets with test ETH, limited per wallet, per IP and per hour |
-| [frontend/e2e/](frontend/e2e) | fresh-browser scripts: `connect.mjs` times "Play onchain" to playing, `round.mjs` plays a whole onchain round to a verified result |
+| [frontend/e2e/](frontend/e2e) | fresh-browser scripts against the dev server: `connect.mjs` times "Play onchain" to playing, `round.mjs` plays a whole onchain round to a verified result |
 | [docs/](docs) | evaluation against the criteria, the privacy model, verification, architecture, testing |
+| [video/](video) | the pitch video's tools: plays and films a real Sepolia round frame by frame at 60 fps, then cuts the YouTube and X versions from one edit list |
 
 ## Build it yourself
 

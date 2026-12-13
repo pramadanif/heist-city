@@ -28,7 +28,7 @@ const stills = [
   { name: '2-scan-calldata', html: `<div style="position:absolute;inset:0;transform:scale(0.8333);transform-origin:0 0;width:1920px;height:1080px">${scanCalldata(facts)}</div>` },
   { name: '3-safe', html: `${frame('safe-5-answer-1.5.png', [480, 300, 960, 540])}${title('STEP 5 · OPEN THE SAFE', 'Mastermind on a code that is never decrypted', `Each guess is scored on ciphertext. Seven misses trip the alarm. This one opened on guess ${facts.tries}.`)}` },
   { name: '4-verify', html: `${frame('verify-5.png', [560, 785, 800, 450])}${title('STEP 8 · VERIFY', 'Verify this round', 'Every secret that decided the night, decrypted under Zama’s KMS signatures and recomputed in your browser.')}` },
-  { name: '5-heistgold', html: `<div style="position:absolute;inset:0;transform:scale(0.8333);transform-origin:0 0;width:1920px;height:1080px">${heistGold(facts)}</div>` },
+  { name: '5-heistgold', html: `<div style="position:absolute;inset:0;transform:scale(0.8333);transform-origin:0 0;width:1920px;height:1080px">${heistGold(facts, { seen: 'The police see' })}</div>` },
   { name: '1-getaway', html: `${frame('heist-14.0.png', [0, 118, 1497, 842])}${title('HEIST CITY · LIVE ON SEPOLIA', 'The police see every move. Not one answer.')}` },
 ];
 await renderStills(stills.map(s => ({ file: join(dir, `${s.name}.png`), html: s.html })), { width: 1600, height: 900 });

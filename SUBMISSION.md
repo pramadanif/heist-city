@@ -9,8 +9,8 @@ the city decides on ciphertext whether you got away, then lets anyone check it.
 | | |
 | --- | --- |
 | Play (free, in your browser, Sepolia) | [heist-city-six.vercel.app](https://heist-city-six.vercel.app) |
-| Pitch video, 3 min | ⟨YouTube link⟩ · 2:20 cut on X: ⟨X post link⟩ |
-| X post (@zama, #ZamaDeveloperProgram) | ⟨X post link⟩ |
+| Pitch video, 3 min | [youtu.be/rqEBUrG4Pmg](https://youtu.be/rqEBUrG4Pmg) · 2:16 cut on X: [the post](https://x.com/albatrozoncode/status/2132162291110138247) |
+| X post (@zama, #ZamaDeveloperProgram) | [x.com/albatrozoncode/status/2132162291110138247](https://x.com/albatrozoncode/status/2132162291110138247) |
 | Contracts and frontend | this repository: [`contracts/`](contracts), [`frontend/`](frontend) |
 | HeistCity, verified | [`0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5`](https://sepolia.etherscan.io/address/0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5#code) |
 | HeistGold (ERC-7984), verified | [`0x7d5cB1fc5bDD3Afa636d07A3D89d0f86e261B7fB`](https://sepolia.etherscan.io/address/0x7d5cB1fc5bDD3Afa636d07A3D89d0f86e261B7fB#code) |
@@ -42,7 +42,7 @@ because the state is encrypted. The full model, including what is public on purp
 | Confidentiality design | Six kinds of secret, each one deciding the outcome; answers allowed to the player alone; nothing branches or reverts on a secret, so a won and a lost heist cost exactly the same gas to resolve. | [PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md); test "a won heist and a lost heist cost exactly the same gas to resolve" |
 | Fairness | The gold, the roadblocks and the safe codes come from `FHE.randEuint8` with power-of-two bounds. Anyone can call `resolve`; `finalize` accepts only values the KMS signed (`FHE.checkSignatures`). **Verify this round** on the result screen, and `heist:verify` on the command line, decrypt every secret that decided the round, check the KMS signatures against Zama's KMSVerifier and recompute the result. | [VERIFICATION.md](docs/VERIFICATION.md); tests "finalize rejects a forged result", "finalize cannot be replayed" |
 | Functionality | Live on Sepolia, end to end in the browser: the round in the video is below, 13 transactions from `startSolo` to `finalize`, re-checked with `heist:verify` (KMS signatures valid, recorded result matches the rules). | the table below |
-| Demo quality | A 3-minute pitch filmed frame by frame at 60 fps from that real round, waits cut and never sped up, voiced by the author. | ⟨YouTube link⟩ |
+| Demo quality | A 3-minute pitch filmed frame by frame at 60 fps from that real round, waits cut and never sped up, voiced by the author. | [the pitch on YouTube](https://youtu.be/rqEBUrG4Pmg) |
 | Code quality | 71 contract tests covering 100% of lines and branches of both contracts (CI fails below that), 48 frontend tests, HCU printed per transaction, lint and build on every push. | [TESTING.md](docs/TESTING.md); [CI](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml) |
 
 Every row with its code location, test name and transaction: [docs/EVALUATION.md](docs/EVALUATION.md).
@@ -91,8 +91,8 @@ values" and "✓ the recorded result matches the rules".
 | Smart contract code base | https://github.com/pramadanif/heist-city |
 | Frontend code base | https://github.com/pramadanif/heist-city |
 | Demo website | https://heist-city-six.vercel.app |
-| Video pitch | ⟨YouTube link⟩ (or the X post, whose video is the 2:20 cut) |
-| Link to X post | ⟨X post link⟩ |
+| Video pitch | https://youtu.be/rqEBUrG4Pmg |
+| Link to X post | https://x.com/albatrozoncode/status/2132162291110138247 |
 
 **Feedback for the Zama team** (optional on the form, at least 25 characters):
 

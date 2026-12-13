@@ -19,7 +19,7 @@ it, a Sepolia transaction that shows it happening, and whether it is fully met o
 | The disclaimer, in the app and the README | title screen footer (`frontend/src/ui/Overlays.tsx`), first line of the README | | | met |
 | A name without "Zama" | Heist City | | | met |
 | Working demo website | [heist-city-six.vercel.app](https://heist-city-six.vercel.app) (Vercel, `frontend/vercel.json` with COOP/COEP) | `frontend/e2e/connect.mjs` (fresh browser to a sealed city) | | met |
-| Video pitch and X post | 3-minute pitch filmed at 60 fps from one real round on Sepolia | | | links go in once posted |
+| Video pitch and X post | [3-minute pitch](https://youtu.be/rqEBUrG4Pmg), filmed at 60 fps from one real round on Sepolia; [X post](https://x.com/albatrozoncode/status/2132162291110138247) tagging @zama with #ZamaDeveloperProgram | | | met |
 
 ## The judging criteria
 
@@ -30,7 +30,7 @@ it, a Sepolia transaction that shows it happening, and whether it is fully met o
 | How confidentiality shapes the game | Every action is a public transaction, so the police seal one more encrypted roadblock: they see that you acted, never what you learned. Without FHE the police would read every answer. | `_reinforce`; the casebook's "What the police see" | "makes the police add a roadblock", "never grows past sixteen roadblocks" | [`scan`](https://sepolia.etherscan.io/tx/0xa0d4b953e46d724b04b8d65e22450abb4c1c912a4bc58e22bfb567c23de323d2) (its `Reinforced` event) | met |
 | **Fairness** | No owner, no admin; randomness from the FHEVM; a KMS-signed reveal; anyone can resolve and finalize; an illegal route counts as caught. | `startSolo`, `commitPlan`, `resolve`, `finalize` | "counts a jump between cells as caught", "the right target with its safe still shut gets nothing" | [`resolve`](https://sepolia.etherscan.io/tx/0xf06e5d1babc46eeefeb2f76b6433fc86108d6adbb94dcb6a453394ee36284f6b), [`finalize`](https://sepolia.etherscan.io/tx/0x3aecd68d7a054c80cf3f5cfb6a9a33ef0f7ce4f6b96b1f4524bcfc484209e1b5) | met, with a limit: patrol sightings are reported by the client |
 | **Functionality** | Live on Sepolia; the browser client survives lagging RPCs, a busy relayer and half-finished rounds. | `realClient.ts`, `rpc.ts` | the Sepolia test; `e2e/connect.mjs` | the seven transactions below | met, with a limit: no keeper yet |
-| **Demo quality** | A 3-minute pitch filmed frame by frame at 60 fps from one real round on Sepolia, waits cut and never sped up, voiced by the author | `video/` | | | the link goes in once posted |
+| **Demo quality** | A 3-minute pitch filmed frame by frame at 60 fps from one real round on Sepolia, waits cut and never sped up, voiced by the author | `video/` | | [youtu.be/rqEBUrG4Pmg](https://youtu.be/rqEBUrG4Pmg) | met |
 | **Code quality** | 71 contract tests covering 100% of lines and branches of both contracts (CI fails below that), HCU printed per transaction, CI on every push, every rule commented in the contracts, custom errors mapped to plain messages in the game | `contracts/`, `.github/workflows/ci.yml` | `npm test`, `npm run coverage`, `npm run lint` | | met |
 
 ## One real heist, transaction by transaction

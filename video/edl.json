@@ -22,10 +22,7 @@
     "say": [
      "Forty million in gold is hidden here, encrypted onchain."
     ],
-    "xDur": 5,
-    "xSay": [
-     "Forty million in gold is hidden here, encrypted onchain."
-    ]
+    "xDur": 5.07
    }
   ]
  },
@@ -35,7 +32,7 @@
    {
     "scene": "encryptMap",
     "dur": 8.5,
-    "xDur": 7
+    "xDur": 7.57
    }
   ],
   "lines": [
@@ -95,7 +92,8 @@
     "dur": 2.6,
     "say": [
      "A cinematic briefing sets it up."
-    ]
+    ],
+    "xDur": 2.81
    },
    {
     "clip": "briefing",
@@ -104,10 +102,7 @@
     "say": [
      "A cargo flight brings forty million in gold into Paris."
     ],
-    "xDur": 3.2,
-    "xSay": [
-     "Forty million in gold lands in Paris."
-    ]
+    "xDur": 3.49
    },
    {
     "clip": "briefing",
@@ -130,9 +125,7 @@
     "say": [
      "The Boss gives you five minutes."
     ],
-    "xSay": [
-     "You have five minutes."
-    ]
+    "xDur": 2.45
    },
    {
     "clip": "briefing",
@@ -174,9 +167,10 @@
     "say": [
      "The Boss texts the job."
     ],
-    "xDur": 3.8,
+    "xDur": 4.32,
     "xSay": [
-     "The job: find the gold, crack it, get out."
+     "The Boss texts the job.",
+     "Find the gold, crack it, get out."
     ]
    },
    {
@@ -233,12 +227,14 @@
     ],
     "say": [
      "To the car, and I follow the gold line."
-    ]
+    ],
+    "xDur": 2.59
    },
    {
     "clip": "drive-1",
     "from": -3.4,
-    "dur": 2.6
+    "dur": 2.6,
+    "xDur": 1.2
    },
    {
     "clip": "scan-1",
@@ -294,7 +290,7 @@
     "say": [
      "All the police get is ciphertext and a proof. No answer."
     ],
-    "xDur": 5
+    "xDur": 3.0
    },
    {
     "clip": "drive-2",
@@ -309,10 +305,7 @@
     "clip": "drive-2",
     "from": -2.8,
     "dur": 2.8,
-    "xSay": [
-     "Every scan seals one more roadblock."
-    ],
-    "xDur": 2.2
+    "xDur": 1.2
    },
    {
     "clip": "scan-2",
@@ -324,7 +317,8 @@
       0.2,
       0.8
      ]
-    ]
+    ],
+    "xDur": 1.2
    },
    {
     "clip": "scan-2-answer",
@@ -401,9 +395,6 @@
       0.35
      ]
     ],
-    "xSay": [
-     "Margot at the café sells a tip."
-    ],
     "xDur": 3.8
    },
    {
@@ -420,7 +411,7 @@
     "say": [
      "East side or west? Five hundred euros."
     ],
-    "xDur": 3
+    "xDur": 3.69
    },
    {
     "clip": "tip-answer",
@@ -445,7 +436,7 @@
     "say": [
      "West. One target left."
     ],
-    "xDur": 3
+    "xDur": 2.02
    },
    {
     "clip": "to-pip",
@@ -487,10 +478,7 @@
       0.35
      ]
     ],
-    "xSay": [
-     "Pip, a kid with a police scanner, checks exits."
-    ],
-    "xDur": 3.6
+    "xDur": 1.2
    },
    {
     "clip": "kid-ask",
@@ -536,7 +524,7 @@
     "say": [
      "North Station is clear."
     ],
-    "xDur": 3
+    "xDur": 2.69
    },
    {
     "clip": "casebook",
@@ -598,9 +586,6 @@
       2.9,
       0.35
      ]
-    ],
-    "xSay": [
-     "Now to the target: {{goldName}}."
     ]
    },
    {
@@ -680,7 +665,8 @@
       0.1,
       0.7
      ]
-    ]
+    ],
+    "xDur": 1.94
    },
    {
     "clip": "safe-3-answer",
@@ -755,7 +741,7 @@
     "clip": "safe-5-answer",
     "from": 0,
     "dur": 2.8,
-    "xDur": 2.4,
+    "xDur": 1.75,
     "sfx": [
      [
       "vault_unlock",
@@ -804,7 +790,8 @@
     ],
     "say": [
      "Target and route leave encrypted, padded to eight cells."
-    ]
+    ],
+    "xDur": 4.31
    }
   ]
  },
@@ -852,7 +839,8 @@
     ],
     "say": [
      "Anyone can call resolve. Target, safe and roadblocks are checked while still encrypted."
-    ]
+    ],
+    "xDur": 6.33
    },
    {
     "clip": "heist",
@@ -888,12 +876,9 @@
     "clip": "heist",
     "from": 18,
     "dur": 6,
-    "xDur": 4.6,
+    "xDur": 5.21,
     "say": [
      "The key holders decrypt only the outcome, and the contract checks their signatures."
-    ],
-    "xSay": [
-     "Only the outcome is decrypted, and the contract checks it."
     ]
    },
    {
@@ -912,10 +897,7 @@
      "Then the city shows where its roadblocks were.",
      "{{outcomeLine}}"
     ],
-    "xDur": 5.6,
-    "xSay": [
-     "The roadblocks, revealed. All seven missed."
-    ]
+    "xDur": 7.12
    }
   ]
  },
@@ -950,17 +932,14 @@
     "say": [
      "A clean getaway: {{haul}} bars, paid in HeistGold."
     ],
-    "xDur": 3.3
+    "xDur": 3.69
    },
    {
     "scene": "heistGold",
     "dur": 6,
-    "xDur": 4.5,
+    "xDur": 7.54,
     "say": [
      "HeistGold is an ERC-7984 token. Everyone sees I won. Only I see how much."
-    ],
-    "xSay": [
-     "HeistGold is ERC-7984: everyone sees I won, only I see how much."
     ]
    },
    {

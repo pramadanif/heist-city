@@ -127,7 +127,7 @@ export function encryptMap(f) {
 }
 
 /** HeistGold, the ERC-7984 token: where it is used in the round, with this round's own mint as the chain shows it. */
-export function heistGold(f) {
+export function heistGold(f, { seen = 'Everyone sees' } = {}) {
   const row = (where, what, chain) => `<div class="hrow"><div class="hw">${where}</div><div class="hx">${what}</div><div class="hc">${chain}</div></div>`;
   return `<style>
     .bg { position:absolute; inset:0; background: radial-gradient(ellipse at 70% 20%, #2a2410 0%, #0a0a0a 70%); }
@@ -155,7 +155,7 @@ export function heistGold(f) {
     ${row('Caught?', 'an encrypted zero, minted the same way', 'the same path and the same gas as a win')}
     ${row('Your balance', 'only you can decrypt it, and send it privately', 'confidentialBalanceOf · confidentialTransfer')}
   </div>
-  <div class="pair"><div class="pol"><small>Everyone sees</small>You got away</div><div class="you"><small>Only you see</small>${f.haul} bars of gold</div></div>`;
+  <div class="pair"><div class="pol"><small>${seen}</small>You got away</div><div class="you"><small>Only you see</small>${f.haul} bars of gold</div></div>`;
 }
 
 /** One real scan transaction, as the police receive it, split into what each part is. */

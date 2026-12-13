@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16213f"/>
+      <stop offset="1" stop-color="#070b16"/>
+    </linearGradient>
+    <radialGradient id="gold" cx="0.38" cy="0.32" r="0.75">
+      <stop offset="0" stop-color="#ffe9a3"/>
+      <stop offset="0.55" stop-color="#ffcf4a"/>
+      <stop offset="1" stop-color="#c98c12"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#night)"/>
+  <!-- the police: a red and a blue light in the corners -->
+  <circle cx="12" cy="12" r="4.2" fill="#ff4d4d"/>
+  <circle cx="52" cy="12" r="4.2" fill="#4d8bff"/>
+  <!-- the safe: a gold door, its dial ring and studs, a keyhole -->
+  <circle cx="32" cy="35" r="22" fill="url(#gold)"/>
+  <circle cx="32" cy="35" r="22" fill="none" stroke="#7a5306" stroke-width="2"/>
+  <circle cx="32" cy="35" r="15.5" fill="none" stroke="#9a6a0a" stroke-width="2.2"/>
+  <g fill="#9a6a0a">
+    <circle cx="32" cy="16.2" r="1.8"/><circle cx="32" cy="53.8" r="1.8"/>
+    <circle cx="13.2" cy="35" r="1.8"/><circle cx="50.8" cy="35" r="1.8"/>
+  </g>
+  <path d="M32 25.5a5.6 5.6 0 0 1 3.1 10.3l1.9 9.2h-10l1.9-9.2A5.6 5.6 0 0 1 32 25.5z" fill="#0a1020"/>
+</svg>

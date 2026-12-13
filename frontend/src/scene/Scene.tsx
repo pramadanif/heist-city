@@ -129,6 +129,8 @@ export function Scene() {
   const base = quality === 'high' ? 1.5 : quality === 'medium' ? 1 : 0.8;
   // automatic quality: on a busy or slower machine the render resolution steps down until frames are smooth again
   const [scale, setScale] = useState(1);
+  // dev only, for filming: back to full resolution (loading on a busy machine may have stepped it down)
+  useEffect(() => { if (import.meta.env.DEV) Object.assign(window, { __fullRes: () => setScale(1) }); }, []);
   const dpr = Math.max(0.6, base * scale);
   return (
     <Canvas

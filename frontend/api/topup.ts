@@ -1,6 +1,6 @@
 // Vercel serverless function: POST /api/topup { address }. See server/topup.ts.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { topUp } from '../server/topup';
+import { topUp } from '../server/topup.js'; // ESM on Vercel: a relative import needs its extension
 
 export default async function handler(req: IncomingMessage & { body?: { address?: unknown } }, res: ServerResponse) {
   res.setHeader('content-type', 'application/json');

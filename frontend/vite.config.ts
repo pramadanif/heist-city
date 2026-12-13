@@ -29,10 +29,13 @@ const devTopUp = (): Plugin => ({
   },
 });
 
-/** The share card needs absolute URLs: the public site from VITE_SITE_URL (no trailing slash). */
+/** The share card needs absolute URLs to the public site (no trailing slash). */
 const siteUrl = (): Plugin => ({
   name: 'site-url',
-  transformIndexHtml: html => html.replaceAll('__SITE_URL__', (process.env.VITE_SITE_URL ?? 'https://heist-city.vercel.app').replace(/\/$/, '')),
+  // VITE_SITE_URL if set, else the production address Vercel gives every build, else this game's own
+  transformIndexHtml: html => html.replaceAll('__SITE_URL__', (process.env.VITE_SITE_URL
+    || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`)
+    || 'https://heist-city-six.vercel.app').replace(/\/$/, '')),
 });
 
 export default defineConfig({

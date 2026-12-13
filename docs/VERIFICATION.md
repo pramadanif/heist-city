@@ -53,7 +53,7 @@ HeistCity 0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5, round 1 of 0xbdf3b0f23e0aa
   ✓ the recorded result matches the rules
 ```
 
-That is a clean getaway, the round filmed for the pitch on 10 December 2026: three scans, a tip from Pip, the safe of
+That is a clean getaway, a round played on 10 December 2026: three scans, a tip from Pip, the safe of
 Old Clock Antiques opened in four guesses, out by the North Station past seven roadblocks; 54 HeistGold bars paid,
 an amount only the player can read. Its burner wallet's key is gone, so this player never plays again and the
 command keeps printing this round. (`heist:verify` prints a player's latest round: the contract keeps one round per

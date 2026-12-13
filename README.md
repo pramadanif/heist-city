@@ -8,26 +8,31 @@
 [![coverage](https://img.shields.io/badge/coverage-100%25%20lines%20%C2%B7%20100%25%20branches-informational)](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml)
 [![CI](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml/badge.svg)](https://github.com/pramadanif/heist-city/actions/workflows/ci.yml)
 
-![Night-time Paris at the Arc de Triomphe, the opening of Heist City](frontend/public/share.jpg)
+![Heist City: a getaway car with a police car on its tail at the Arc de Triomphe, and the Eiffel Tower at night](frontend/public/share.jpg)
 
 **The police see every move. Not one answer.** A night-time heist in Paris where the gold, the roadblocks, every safe
 code and your getaway are encrypted onchain with the Zama Protocol, and the city works out on ciphertext whether you
 got away.
 
-- **Play:** _live link added with the deployment_ · **Pitch video:** _added on submit day_
+- **Play (free, in your browser, on Sepolia):** [heist-city-six.vercel.app](https://heist-city-six.vercel.app) · **Pitch video:** _link added once posted_
 - **Contracts on Sepolia, verified:** `HeistCity`
   [`0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5`](https://sepolia.etherscan.io/address/0x45F652254c4E38889bdb0225Ec085cFAF8DAC5E5#code),
   `HeistGold` (ERC-7984)
   [`0x7d5cB1fc5bDD3Afa636d07A3D89d0f86e261B7fB`](https://sepolia.etherscan.io/address/0x7d5cB1fc5bDD3Afa636d07A3D89d0f86e261B7fB#code)
-- **Judging in a hurry?** [docs/EVALUATION.md](docs/EVALUATION.md) maps every criterion to code, a test and a
-  transaction; [docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md) lists every secret and every leak;
+- **Judging in a hurry?** [SUBMISSION.md](SUBMISSION.md) answers the brief on one page;
+  [docs/EVALUATION.md](docs/EVALUATION.md) maps every criterion to code, a test and a transaction; [docs/PRIVACY_MODEL.md](docs/PRIVACY_MODEL.md) lists every secret and every leak;
   [docs/VERIFICATION.md](docs/VERIFICATION.md) shows how to recompute any finished heist yourself.
+
+**On this page:** [play a heist](#one-heist-in-about-eight-minutes) · [why FHE](#why-fhe-and-not-commit-reveal-or-zk) ·
+[what the police see](#what-the-police-see-on-purpose) · [check a round](#checking-the-heist) ·
+[try to cheat](#try-to-cheat-the-city) · [the loot](#the-loot-heistgold-erc-7984) ·
+[a real round](#one-real-heist-transaction-by-transaction) · [limits](#what-isnt-finished) · [build it](#build-it-yourself)
 
 ## One heist in about eight minutes
 
 | | What you do | What happens onchain | Time |
 | --- | --- | --- | --- |
-| 1 | **Play → Play onchain.** No extension, no faucet: a wallet is made in your browser and topped up with test ETH. | `startSolo()` draws the gold and three roadblocks with `FHE.randEuint8` | you are in the city at once; it is sealed onchain about 20 s later (measured from a fresh browser with `frontend/e2e/connect.mjs`) |
+| 1 | **Play → Play onchain.** Nothing to install: a wallet is made in your browser and topped up with test ETH. | `startSolo()` draws the gold and three roadblocks with `FHE.randEuint8` | you are in the city at once; it is sealed onchain about 20 s later (measured from a fresh browser with `frontend/e2e/connect.mjs`) |
 | 2 | Walk or drive around the Arc de Triomphe. Press **Q** to scan. | `scan()`: your cell is encrypted in the browser, the distance to the gold is computed on ciphertext, the near/far answer is decrypted for you alone | about 16 s per answer |
 | 3 | Pay an informant (**E**), open the casebook (**C**) to see which targets are ruled out. | `askInformant()`: a yes/no computed on the hidden state | about 16 s |
 | 4 | At the right target's door, press **E** and guess the safe's 3-digit code. | `trySafe()`: scored like Mastermind against a code that is never decrypted | about 16 s per guess |
@@ -174,26 +179,27 @@ how much, and only you can read your balance or send bars on.
 
 ## One real heist, transaction by transaction
 
-The round filmed for the pitch video (10 December 2026): **a clean getaway** from Old Clock Antiques out by the North
-Station, past seven roadblocks, paid 54 HeistGold bars (an amount only the player can read). Re-check it yourself:
-`npx hardhat --network sepolia heist:verify --player 0xbdf3b0f23e0aa00bb998d7c3aa587b771e5535e3` (see
-[docs/VERIFICATION.md](docs/VERIFICATION.md)).
+The round filmed for the pitch video (13 December 2026): two scans, Margot's tip (the gold is on the west side), Pip's
+tip (North Station is clear), five guesses to open the safe at Mirage Jewelers, and **a clean getaway** out by the
+North Station past seven roadblocks, paid 45 HeistGold bars (an amount only the player can read). Re-check it
+yourself: `npx hardhat --network sepolia heist:verify --player 0x32471b0DF3b5d1895E9cFC359147301cEb35C127` (see [docs/VERIFICATION.md](docs/VERIFICATION.md)).
 
 | Step | Transaction | Gas |
 | --- | --- | ---: |
-| `startSolo` | [0x8303…1a7e](https://sepolia.etherscan.io/tx/0x8303a74c9fa960b5d7e3b3935f37288389d12c2e3da6e1a0315b7295e3ae1a7e) | 2,308,034 |
-| `scan` D3 → near | [0xa0d4…23d2](https://sepolia.etherscan.io/tx/0xa0d4b953e46d724b04b8d65e22450abb4c1c912a4bc58e22bfb567c23de323d2) | 1,174,734 |
-| `scan` E3 → far | [0x62eb…31ed](https://sepolia.etherscan.io/tx/0x62eb2cf652598d93db87cc87edb7d6c3c7c248d8fb7874b3e56a2b9adadd31ed) | 1,076,802 |
-| `scan` E2 → near | [0x5f86…28eb](https://sepolia.etherscan.io/tx/0x5f868ab4bb45a31aae5df1495d098b4735d2d77a3ab6aad7c38ecc0ddadc28eb) | 1,076,814 |
-| `askInformant` Pip: North Station clear | [0x8cc1…8f62](https://sepolia.etherscan.io/tx/0x8cc11adcfc49cff33ec9759fb55b57e96bf7d9aab5c12a77f7eb7032574c8f62) | 1,410,737 |
-| `trySafe` 1 1 2 | [0x1ae8…b46e](https://sepolia.etherscan.io/tx/0x1ae808b0326120d27aba75ed6d110cb30f5f74e203327a50516209fe8b44b46e) | 5,236,210 |
-| `trySafe` 3 4 5 | [0x4e23…d4a1](https://sepolia.etherscan.io/tx/0x4e23f5aed7811bb57ebb3bda63e258373ed7d675fbeb8fce0545176ec7abd4a1) | 4,092,968 |
-| `trySafe` 4 6 7 | [0xcd07…73c6](https://sepolia.etherscan.io/tx/0xcd07bbf476cdfca42a16f32b5b30c84f9adcae0abf3673b9153cca2aeee873c6) | 4,092,968 |
-| `trySafe` 3 8 7: open | [0x94bc…fef8](https://sepolia.etherscan.io/tx/0x94bc9a4eeb60f8e2305978febb8e663d9b8e2cc786e35ce30345cfa47d17fef8) | 4,092,956 |
-| `commitPlan` | [0x8d60…4ab5](https://sepolia.etherscan.io/tx/0x8d60ef83e00eeba6c0df20cac3726ec0ddac6047ebacdaf5818bd46076274ab5) | 6,281,814 |
-| `resolve`, with the HeistGold mint | [0xf06e…4f6b](https://sepolia.etherscan.io/tx/0xf06e5d1babc46eeefeb2f76b6433fc86108d6adbb94dcb6a453394ee36284f6b) | 6,812,789 |
-| `finalize` | [0x3aec…e1b5](https://sepolia.etherscan.io/tx/0x3aecd68d7a054c80cf3f5cfb6a9a33ef0f7ce4f6b96b1f4524bcfc484209e1b5) | 494,821 |
-| **total** | 12 transactions, about 0.0019 ETH at 0.05 gwei | **38,151,647** |
+| `startSolo` | [0xef37…27ed](https://sepolia.etherscan.io/tx/0xef375c3b55b7bb92389600528b9d8ee58f76d89acc7239a2d7ba5e9b6e8127ed) | 2,308,034 |
+| `scan` D3 → near | [0x3e83…802d](https://sepolia.etherscan.io/tx/0x3e83250e6a7d91a57635997b563d2e8f7afebd21f41d424e6b0b4904a9b3802d) | 1,174,734 |
+| `scan` E3 → near | [0x74ea…bd70](https://sepolia.etherscan.io/tx/0x74ea87264c4b7a2d7a83cf067a0763aafc28e6643d47dfe54db66a678ca9bd70) | 1,076,814 |
+| `askInformant` Margot: the gold is on the west side | [0x6160…8712](https://sepolia.etherscan.io/tx/0x616076127d0dc7e9ff724dc6914a6073f4997a90462509b660dc850ca1628712) | 809,161 |
+| `askInformant` Pip: North Station is clear | [0x85ae…6dbe](https://sepolia.etherscan.io/tx/0x85aef2e3b3dc31276ccb140cb0da7a311a766cd38d2bd45d806770c6223f6dbe) | 1,312,817 |
+| `trySafe` 1 1 2 | [0x3aff…1eb0](https://sepolia.etherscan.io/tx/0x3afffe10a1507c125136594700120259a204e419fad93e8a2e4fe85dcfdd1eb0) | 5,236,178 |
+| `trySafe` 3 4 5 | [0x0ee7…3d59](https://sepolia.etherscan.io/tx/0x0ee7de1419a489f76d1551eaae005d1fd5e243ff348baf194dc419240b423d59) | 4,092,980 |
+| `trySafe` 4 5 6 | [0x3489…a32b](https://sepolia.etherscan.io/tx/0x348974f78a3ed3f67601b1f3d9ac44c657666a1d5ccaa11583ca29721f24a32b) | 4,092,980 |
+| `trySafe` 4 6 7 | [0x03de…eac0](https://sepolia.etherscan.io/tx/0x03debfc16dfb666c5922fd324dbaee07642f4c58ded79cb2d951d2816c6eeac0) | 4,092,980 |
+| `trySafe` 5 8 6: open | [0x5783…a130](https://sepolia.etherscan.io/tx/0x5783fd2eee646ed1d25ec6f5785bd1cbca97dc6634b43044ba9789222fbea130) | 4,092,956 |
+| `commitPlan` | [0xe623…bdfe](https://sepolia.etherscan.io/tx/0xe62361f0a3f383efd161f5a573af02d77b9a5cba3634cad1dffe7f83e6cbbdfe) | 6,281,802 |
+| `resolve`, with the HeistGold mint | [0x4c63…1fd6](https://sepolia.etherscan.io/tx/0x4c63ce552cdd412f9f804fa2d68494f910bc5af59b967a83b28e15ca33bf1fd6) | 6,812,789 |
+| `finalize` | [0xded3…41b5](https://sepolia.etherscan.io/tx/0xded306b6e129ae4630ee951bc578c4cc3365b25b8d88f7710779fe69ce9a41b5) | 494,821 |
+| **total** | 13 transactions, about 0.0021 ETH at 0.05 gwei | **41,879,046** |
 
 ## Why a scan takes 16 seconds
 
